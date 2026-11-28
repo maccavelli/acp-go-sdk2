@@ -27,13 +27,24 @@ recognise is a tool error, never a pass. It needs the tags, no commit, and
 no network once the tool is cached: it asks the module mirror nothing about
 this module.
 
-Exit codes: 0 no incompatible change in a gated package, 1 an incompatible
-change in one, 2 a tool error or no v1 tag.
+A recorded break is accepted only through BREAKS, scripts/api_breaks.json
+(docs/decisions/0059-MADR-promote-stable-subagents-and-plan-operations.md, the
+owner's ruling "A recorded break list in the gate (Recommended)"): a list of
+entries, each a base, the record that accepted the break, and the exact
+incompatible lines of the gated packages. Against an entry's base the gate
+passes only when the incompatible lines are exactly the entry's: one more, or
+one listed that does not occur, fails. Against any other base an entry does
+nothing.
+
+Exit codes: 0 no incompatible change in a gated package, or exactly the
+recorded ones against their base; 1 any other incompatible change, or a
+recorded one that does not occur; 2 a tool error or no v1 tag.
 """
 
 from __future__ import annotations
 
 import io
+import json
 import re
 import subprocess
 import sys
@@ -52,6 +63,9 @@ PACKAGES = ("", "agentproc", "acptest", "clienthost")
 # and package remote (docs/decisions/0043-PLAN-remote-http-and-websocket-transport.md,
 # phase 3).
 REPORTED: tuple[str, ...] = ("unstable", "remote")
+# The recorded breaks the gate accepts, each against its own base only.
+BREAKS = ROOT / "scripts" / "api_breaks.json"
+RECORD = re.compile(r"^\d{4}-MADR-[a-z0-9-]+\.md$")
 
 
 def fail(msg: str) -> None:
@@ -102,15 +116,48 @@ def parse(report: str) -> dict[str, list[str]]:
     return changes
 
 
+def load_breaks(path: Path) -> list[dict]:
+    """The recorded breaks in path, checked: each entry names a base, a
+    record and a non-empty list of distinct incompatible lines, and no two
+    entries share a base. A missing file is no break; any other flaw is a tool
+    error."""
+    if not path.exists():
+        return []
+    try:
+        entries = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as err:
+        fail(f"{path.name}: not JSON: {err}")
+    if not isinstance(entries, list):
+        fail(f"{path.name}: not a list of entries")
+    bases: set[str] = set()
+    for i, e in enumerate(entries):
+        if not isinstance(e, dict) or set(e) != {"base", "record", "incompatible"}:
+            fail(f"{path.name}: entry {i}: needs exactly base, record and incompatible")
+        if not isinstance(e["base"], str) or not RELEASE.match(e["base"]):
+            fail(f"{path.name}: entry {i}: base {e['base']!r} is not a v1.X.Y tag")
+        if not isinstance(e["record"], str) or not RECORD.match(e["record"]):
+            fail(f"{path.name}: entry {i}: record {e['record']!r} is not a MADR's file name")
+        lines = e["incompatible"]
+        if not isinstance(lines, list) or not lines or not all(isinstance(x, str) and x for x in lines):
+            fail(f"{path.name}: entry {i}: incompatible must be a non-empty list of lines")
+        if len(set(lines)) != len(lines):
+            fail(f"{path.name}: entry {i}: a line is listed twice")
+        if e["base"] in bases:
+            fail(f"{path.name}: two entries for {e['base']}")
+        bases.add(e["base"])
+    return entries
+
+
 def has_package(directory: Path) -> bool:
     """Whether directory holds a Go package: a .go file that is not a test."""
     return any(not f.name.endswith("_test.go") for f in directory.glob("*.go"))
 
 
-def compare(root: Path, base: str, gated: tuple[str, ...], reported: tuple[str, ...]) -> int:
+def compare(root: Path, base: str, gated: tuple[str, ...], reported: tuple[str, ...], breaks: list[dict] | None = None) -> int:
     """Compare the packages of root's working tree with base's, print the
     report, and return the exit code: 1 when a gated package has an
-    incompatible change."""
+    incompatible change, unless the incompatible changes are exactly those
+    breaks records against base."""
     if both := sorted(set(gated) & set(reported)):
         fail(f"{both} are both gated and reported")
     run(["git", "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}"], root)
@@ -146,14 +193,26 @@ def compare(root: Path, base: str, gated: tuple[str, ...], reported: tuple[str, 
     print(f"check_api: against {base}: {len(changes['incompatible'])} incompatible, {len(changes['compatible'])} compatible")
     if reported:
         print(f"check_api: reported packages {', '.join(reported)}: {len(reported_incompatible)} incompatible, not gated")
-    return 1 if changes["incompatible"] else 0
+    entry = next((e for e in breaks or [] if e["base"] == base), None)
+    if entry is None:
+        return 1 if changes["incompatible"] else 0
+    found, listed = changes["incompatible"], entry["incompatible"]
+    unlisted = [c for c in found if c not in listed]
+    absent = [c for c in listed if c not in found]
+    for change in unlisted:
+        print(f"check_api: incompatible, not in the break list: {change}")
+    for change in absent:
+        print(f"check_api: in the break list, does not occur: {change}")
+    print(f"check_api: break list of {entry['record']} against {base}: {len(listed) - len(absent)} of {len(listed)} "
+          f"listed break(s) occur, {len(unlisted)} unlisted")
+    return 1 if unlisted or absent else 0
 
 
 def main(argv: list[str]) -> int:
     if len(argv) > 1:
         fail("usage: check_api.py [BASE]")
     base = argv[0] if argv else latest_release(ROOT)
-    return compare(ROOT, base, PACKAGES, REPORTED)
+    return compare(ROOT, base, PACKAGES, REPORTED, load_breaks(BREAKS))
 
 
 if __name__ == "__main__":

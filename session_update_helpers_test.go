@@ -39,6 +39,14 @@ var stableUpdateBuilders = map[string]struct {
 	"notice":                   {func() SessionUpdate { return UpdateNotice(NoticeSeverityInfo, "t") }, true},
 	"compaction_update":        {func() SessionUpdate { return UpdateCompaction("k", CompactionStatusCompleted) }, true},
 	"compaction_summary_chunk": {func() SessionUpdate { return UpdateCompactionSummaryText("k", "s") }, true},
+	// Stable since schema 1.34.0 (0059-MADR-promote-stable-subagents-and-plan-operations.md, D6, row S16).
+	"plan_update": {func() SessionUpdate {
+		return UpdatePlanContent(NewPlanUpdateContentMarkdown("p", "# Plan"))
+	}, true},
+	"plan_removed":          {func() SessionUpdate { return UpdatePlanRemoved("p") }, true},
+	"subagent_update":       {func() SessionUpdate { return UpdateSubagent("child") }, true},
+	"session_message":       {func() SessionUpdate { return UpdateSessionMessage("m") }, true},
+	"session_message_chunk": {func() SessionUpdate { return UpdateSessionMessageChunk("m", TextBlock("x")) }, true},
 }
 
 // stableUpdateValues returns the sessionUpdate value of each SessionUpdate

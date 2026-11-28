@@ -700,9 +700,9 @@ type AuthCapabilities struct {
 	Meta map[string]any `json:"_meta,omitempty"`
 	// Whether the client supports 'terminal' authentication methods.
 	//
-	// The client should set this to 'true' only when it can reproduce the
+	// The client SHOULD set this to 'true' only when it can reproduce the
 	// configured agent invocation in an interactive terminal. When 'true', the
-	// agent may include 'terminal' entries in its authentication methods.
+	// agent MAY include 'terminal' entries in its authentication methods.
 	//
 	// Defaults to false if unset.
 	Terminal bool `json:"terminal,omitempty"`
@@ -1563,7 +1563,7 @@ func (v *CancelNotification) validate(how validation) error {
 //
 // Notification to cancel an ongoing request.
 //
-// See protocol docs: [Cancellation](https://agentclientprotocol.com/protocol/v1/cancellation)
+// See protocol docs: [Request Cancellation](https://agentclientprotocol.com/protocol/v1/cancellation)
 //
 // Connection sends $/cancel_request itself when a call's context ends.
 type CancelRequestNotification struct {
@@ -1666,18 +1666,10 @@ type ClientCapabilities struct {
 	// under v1 for compatibility only
 	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 	Nes *ClientNesCapabilities `json:"nes,omitempty"`
-	// **UNSTABLE**
+	// Whether the Client supports 'plan_update' and 'plan_removed' session updates.
 	//
-	// This capability is not part of the spec yet, and may be removed or changed at any point.
-	//
-	// Whether the client supports 'plan_update' and 'plan_removed' session updates.
-	//
-	// Optional. Omitted or 'null' both mean the client does not advertise support.
-	// Supplying '{}' means the client can receive both update types.
-	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+	// Optional. Omitted or 'null' both mean the Client does not advertise support.
+	// Supplying '{}' means the Client can receive both update types.
 	Plan *PlanCapabilities `json:"plan,omitempty"`
 	// **UNSTABLE**
 	//
@@ -1694,10 +1686,6 @@ type ClientCapabilities struct {
 	// Optional. Omitted or 'null' both mean the client does not advertise any
 	// session-related extensions.
 	Session *ClientSessionCapabilities `json:"session,omitempty"`
-	// **UNSTABLE**
-	//
-	// This capability is not part of the spec yet, and may be removed or changed at any point.
-	//
 	// Whether the client understands exposed subagent sessions.
 	//
 	// Optional and nullable. Omitted or 'null' both mean the client does not
@@ -1705,9 +1693,7 @@ type ClientCapabilities struct {
 	// Supplying '{}' means the client understands child associations, work-state
 	// snapshots, session-directed messages, and restricted-session semantics.
 	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+	// See protocol docs: [Subagents](https://agentclientprotocol.com/protocol/v1/subagents)
 	Subagents *SubagentCapabilities `json:"subagents,omitempty"`
 	// Whether the Client support all 'terminal/*' methods.
 	//
@@ -3752,7 +3738,7 @@ func (v *CreateElicitationUrl) validate(how validation) error {
 // extensions. Unknown values that do not begin with '_' are reserved for
 // future ACP variants.
 //
-// Clients that do not understand this mode should preserve the raw payload
+// Clients that do not understand this mode SHOULD preserve the raw payload
 // when storing, replaying, proxying, or forwarding elicitation requests.
 // They MUST NOT render it as a known elicitation mode.
 type CreateElicitationOther struct {
@@ -3855,7 +3841,7 @@ type CreateElicitationRequest struct {
 	// extensions. Unknown values that do not begin with '_' are reserved for
 	// future ACP variants.
 	//
-	// Clients that do not understand this mode should preserve the raw payload
+	// Clients that do not understand this mode SHOULD preserve the raw payload
 	// when storing, replaying, proxying, or forwarding elicitation requests.
 	// They MUST NOT render it as a known elicitation mode.
 	Other *CreateElicitationOther `json:"-"`
@@ -4174,7 +4160,7 @@ func (v *CreateElicitationCancel) decodeKeys(b []byte, _ map[string]json.RawMess
 // extensions. Unknown values that do not begin with '_' are reserved for
 // future ACP variants.
 //
-// Agents that do not understand this action should preserve the raw
+// Agents that do not understand this action SHOULD preserve the raw
 // payload when storing, replaying, proxying, or forwarding elicitation
 // responses. They MUST NOT treat it as a known elicitation action.
 type CreateElicitationResponseOther struct {
@@ -4269,7 +4255,7 @@ type CreateElicitationResponse struct {
 	// extensions. Unknown values that do not begin with '_' are reserved for
 	// future ACP variants.
 	//
-	// Agents that do not understand this action should preserve the raw
+	// Agents that do not understand this action SHOULD preserve the raw
 	// payload when storing, replaying, proxying, or forwarding elicitation
 	// responses. They MUST NOT treat it as a known elicitation action.
 	Other *CreateElicitationResponseOther `json:"-"`
@@ -5585,7 +5571,7 @@ func (v *ElicitationPropertySchemaArray) validate(how validation) error {
 // extensions. Unknown values that do not begin with '_' are reserved for
 // future ACP variants.
 //
-// Clients that do not understand this property schema type should preserve
+// Clients that do not understand this property schema type SHOULD preserve
 // the raw schema when storing, replaying, proxying, or forwarding
 // elicitation requests. They MUST NOT render it as a known input control.
 type ElicitationPropertySchemaOther struct {
@@ -5672,7 +5658,7 @@ type ElicitationPropertySchema struct {
 	// extensions. Unknown values that do not begin with '_' are reserved for
 	// future ACP variants.
 	//
-	// Clients that do not understand this property schema type should preserve
+	// Clients that do not understand this property schema type SHOULD preserve
 	// the raw schema when storing, replaying, proxying, or forwarding
 	// elicitation requests. They MUST NOT render it as a known input control.
 	Other *ElicitationPropertySchemaOther `json:"-"`
@@ -5957,7 +5943,7 @@ type ElicitationSchema struct {
 	//
 	// Optional. Omitted and 'null' are equivalent and mean no schema description is provided.
 	Description *string `json:"description,omitempty"`
-	// Property definitions (must be primitive types).
+	// Property definitions (MUST be primitive types).
 	//
 	// Defaults to {} if unset.
 	Properties map[string]ElicitationPropertySchema `json:"properties"`
@@ -6592,13 +6578,13 @@ func (v *EnvVariable) decodeKeys(b []byte, m map[string]json.RawMessage) error {
 // Connection reports an error as a *RequestError, not as this type.
 type Error struct {
 	// A number indicating the error type that occurred.
-	// This must be an integer as defined in the JSON-RPC specification.
+	// This MUST be an integer as defined in the JSON-RPC specification.
 	Code ErrorCode `json:"code"`
 	// Optional primitive or structured value that contains additional information about the error.
 	// This may include debugging information or context-specific details.
 	Data json.RawMessage `json:"data,omitempty"`
 	// A string providing a short description of the error.
-	// The message should be limited to a concise single sentence.
+	// The message SHOULD be limited to a concise single sentence.
 	Message string `json:"message"`
 }
 
@@ -6683,15 +6669,7 @@ const (
 
 // ErrorStopReason is the ErrorStopReason schema definition.
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Details of a failure that ended a child's foreground work.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type ErrorStopReason struct {
 	// The failure, as a JSON-RPC error object.
 	//
@@ -6856,20 +6834,12 @@ func (v *HttpHeader) decodeKeys(b []byte, m map[string]json.RawMessage) error {
 // fixes at "end_turn".
 //
 // The work ended successfully.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type IdleStateUpdateEndTurn struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta       map[string]any `json:"_meta,omitempty"`
 	StopReason string         `json:"stopReason"`
-	// **UNSTABLE** Token usage for completed foreground work.
-	//
-	// Optional; omitted or 'null' means not reported.
-	Usage *Usage `json:"usage,omitempty"`
 }
 
 // UnmarshalJSON decodes the "end_turn" variant of the IdleStateUpdate schema definition's JSON into v.
@@ -6887,15 +6857,13 @@ func (v *IdleStateUpdateEndTurn) decodeKeys(b []byte, _ map[string]json.RawMessa
 	type Alias IdleStateUpdateEndTurn
 	var s struct {
 		Alias
-		Meta  json.RawMessage `json:"_meta"`
-		Usage json.RawMessage `json:"usage"`
+		Meta json.RawMessage `json:"_meta"`
 	}
 	if err := json.Unmarshal(b, &s); err != nil {
 		return fmt.Errorf("IdleStateUpdateEndTurn: %w", err)
 	}
 	a := s.Alias
 	a.Meta = orZero[map[string]any](s.Meta)
-	a.Usage = orZero[*Usage](s.Usage)
 	*v = IdleStateUpdateEndTurn(a)
 	return nil
 }
@@ -6906,20 +6874,12 @@ func (v *IdleStateUpdateEndTurn) decodeKeys(b []byte, _ map[string]json.RawMessa
 // fixes at "max_tokens".
 //
 // The work ended because the agent reached the maximum number of tokens.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type IdleStateUpdateMaxTokens struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta       map[string]any `json:"_meta,omitempty"`
 	StopReason string         `json:"stopReason"`
-	// **UNSTABLE** Token usage for completed foreground work.
-	//
-	// Optional; omitted or 'null' means not reported.
-	Usage *Usage `json:"usage,omitempty"`
 }
 
 // UnmarshalJSON decodes the "max_tokens" variant of the IdleStateUpdate schema definition's JSON into v.
@@ -6937,15 +6897,13 @@ func (v *IdleStateUpdateMaxTokens) decodeKeys(b []byte, _ map[string]json.RawMes
 	type Alias IdleStateUpdateMaxTokens
 	var s struct {
 		Alias
-		Meta  json.RawMessage `json:"_meta"`
-		Usage json.RawMessage `json:"usage"`
+		Meta json.RawMessage `json:"_meta"`
 	}
 	if err := json.Unmarshal(b, &s); err != nil {
 		return fmt.Errorf("IdleStateUpdateMaxTokens: %w", err)
 	}
 	a := s.Alias
 	a.Meta = orZero[map[string]any](s.Meta)
-	a.Usage = orZero[*Usage](s.Usage)
 	*v = IdleStateUpdateMaxTokens(a)
 	return nil
 }
@@ -6957,20 +6915,12 @@ func (v *IdleStateUpdateMaxTokens) decodeKeys(b []byte, _ map[string]json.RawMes
 //
 // The work ended because the agent reached the maximum number of allowed
 // agent requests.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type IdleStateUpdateMaxTurnRequests struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta       map[string]any `json:"_meta,omitempty"`
 	StopReason string         `json:"stopReason"`
-	// **UNSTABLE** Token usage for completed foreground work.
-	//
-	// Optional; omitted or 'null' means not reported.
-	Usage *Usage `json:"usage,omitempty"`
 }
 
 // UnmarshalJSON decodes the "max_turn_requests" variant of the IdleStateUpdate schema definition's JSON into v.
@@ -6988,15 +6938,13 @@ func (v *IdleStateUpdateMaxTurnRequests) decodeKeys(b []byte, _ map[string]json.
 	type Alias IdleStateUpdateMaxTurnRequests
 	var s struct {
 		Alias
-		Meta  json.RawMessage `json:"_meta"`
-		Usage json.RawMessage `json:"usage"`
+		Meta json.RawMessage `json:"_meta"`
 	}
 	if err := json.Unmarshal(b, &s); err != nil {
 		return fmt.Errorf("IdleStateUpdateMaxTurnRequests: %w", err)
 	}
 	a := s.Alias
 	a.Meta = orZero[map[string]any](s.Meta)
-	a.Usage = orZero[*Usage](s.Usage)
 	*v = IdleStateUpdateMaxTurnRequests(a)
 	return nil
 }
@@ -7007,20 +6955,12 @@ func (v *IdleStateUpdateMaxTurnRequests) decodeKeys(b []byte, _ map[string]json.
 // fixes at "refusal".
 //
 // The work ended because the agent refused to continue.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type IdleStateUpdateRefusal struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta       map[string]any `json:"_meta,omitempty"`
 	StopReason string         `json:"stopReason"`
-	// **UNSTABLE** Token usage for completed foreground work.
-	//
-	// Optional; omitted or 'null' means not reported.
-	Usage *Usage `json:"usage,omitempty"`
 }
 
 // UnmarshalJSON decodes the "refusal" variant of the IdleStateUpdate schema definition's JSON into v.
@@ -7038,15 +6978,13 @@ func (v *IdleStateUpdateRefusal) decodeKeys(b []byte, _ map[string]json.RawMessa
 	type Alias IdleStateUpdateRefusal
 	var s struct {
 		Alias
-		Meta  json.RawMessage `json:"_meta"`
-		Usage json.RawMessage `json:"usage"`
+		Meta json.RawMessage `json:"_meta"`
 	}
 	if err := json.Unmarshal(b, &s); err != nil {
 		return fmt.Errorf("IdleStateUpdateRefusal: %w", err)
 	}
 	a := s.Alias
 	a.Meta = orZero[map[string]any](s.Meta)
-	a.Usage = orZero[*Usage](s.Usage)
 	*v = IdleStateUpdateRefusal(a)
 	return nil
 }
@@ -7057,20 +6995,12 @@ func (v *IdleStateUpdateRefusal) decodeKeys(b []byte, _ map[string]json.RawMessa
 // fixes at "cancelled".
 //
 // The work was cancelled.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type IdleStateUpdateCancelled struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta       map[string]any `json:"_meta,omitempty"`
 	StopReason string         `json:"stopReason"`
-	// **UNSTABLE** Token usage for completed foreground work.
-	//
-	// Optional; omitted or 'null' means not reported.
-	Usage *Usage `json:"usage,omitempty"`
 }
 
 // UnmarshalJSON decodes the "cancelled" variant of the IdleStateUpdate schema definition's JSON into v.
@@ -7088,15 +7018,13 @@ func (v *IdleStateUpdateCancelled) decodeKeys(b []byte, _ map[string]json.RawMes
 	type Alias IdleStateUpdateCancelled
 	var s struct {
 		Alias
-		Meta  json.RawMessage `json:"_meta"`
-		Usage json.RawMessage `json:"usage"`
+		Meta json.RawMessage `json:"_meta"`
 	}
 	if err := json.Unmarshal(b, &s); err != nil {
 		return fmt.Errorf("IdleStateUpdateCancelled: %w", err)
 	}
 	a := s.Alias
 	a.Meta = orZero[map[string]any](s.Meta)
-	a.Usage = orZero[*Usage](s.Usage)
 	*v = IdleStateUpdateCancelled(a)
 	return nil
 }
@@ -7107,14 +7035,10 @@ func (v *IdleStateUpdateCancelled) decodeKeys(b []byte, _ map[string]json.RawMes
 // fixes at "error".
 //
 // The work ended because something failed.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type IdleStateUpdateError struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta map[string]any `json:"_meta,omitempty"`
 	// The failure, as a JSON-RPC error object.
 	//
@@ -7122,10 +7046,6 @@ type IdleStateUpdateError struct {
 	// Agents SHOULD include it.
 	Error      *Error `json:"error,omitempty"`
 	StopReason string `json:"stopReason"`
-	// **UNSTABLE** Token usage for completed foreground work.
-	//
-	// Optional; omitted or 'null' means not reported.
-	Usage *Usage `json:"usage,omitempty"`
 }
 
 // UnmarshalJSON decodes the "error" variant of the IdleStateUpdate schema definition's JSON into v.
@@ -7145,7 +7065,6 @@ func (v *IdleStateUpdateError) decodeKeys(b []byte, _ map[string]json.RawMessage
 		Alias
 		Meta  json.RawMessage `json:"_meta"`
 		Error json.RawMessage `json:"error"`
-		Usage json.RawMessage `json:"usage"`
 	}
 	if err := json.Unmarshal(b, &s); err != nil {
 		return fmt.Errorf("IdleStateUpdateError: %w", err)
@@ -7153,7 +7072,6 @@ func (v *IdleStateUpdateError) decodeKeys(b []byte, _ map[string]json.RawMessage
 	a := s.Alias
 	a.Meta = orZero[map[string]any](s.Meta)
 	a.Error = orZero[*Error](s.Error)
-	a.Usage = orZero[*Usage](s.Usage)
 	*v = IdleStateUpdateError(a)
 	return nil
 }
@@ -7164,21 +7082,13 @@ func (v *IdleStateUpdateError) decodeKeys(b []byte, _ map[string]json.RawMessage
 //
 // Values beginning with '_' are reserved for implementation-specific
 // extensions. Other unknown values are reserved for future ACP variants.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type IdleStateUpdateOther struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta map[string]any `json:"_meta,omitempty"`
 	// Unrecognized stop reason.
 	StopReason string `json:"stopReason"`
-	// **UNSTABLE** Token usage for completed foreground work.
-	//
-	// Optional; omitted or 'null' means not reported.
-	Usage *Usage `json:"usage,omitempty"`
 	// Extra holds the keys of the payload this struct does not declare, as received.
 	// MarshalJSON writes them back.
 	Extra map[string]json.RawMessage `json:"-"`
@@ -7216,23 +7126,20 @@ func (v *IdleStateUpdateOther) UnmarshalJSON(b []byte) error {
 // decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
 // does. It may fold the keys of m.
 func (v *IdleStateUpdateOther) decodeKeys(b []byte, m map[string]json.RawMessage) error {
-	foldKeys(b, m, "_meta", "stopReason", "usage")
+	foldKeys(b, m, "_meta", "stopReason")
 	type Alias IdleStateUpdateOther
 	var s struct {
 		Alias
-		Meta  json.RawMessage `json:"_meta"`
-		Usage json.RawMessage `json:"usage"`
+		Meta json.RawMessage `json:"_meta"`
 	}
 	if err := json.Unmarshal(b, &s); err != nil {
 		return fmt.Errorf("IdleStateUpdateOther: %w", err)
 	}
 	a := s.Alias
 	a.Meta = orZero[map[string]any](s.Meta)
-	a.Usage = orZero[*Usage](s.Usage)
 	for _, k := range []string{
 		"_meta",
 		"stopReason",
-		"usage",
 	} {
 		delete(m, k)
 	}
@@ -7249,20 +7156,12 @@ func (v *IdleStateUpdateOther) decodeKeys(b []byte, m map[string]json.RawMessage
 // leaves absent or null for this variant.
 //
 // No stop reason: 'stopReason' is omitted or 'null'.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type IdleStateUpdateNone struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta       map[string]any  `json:"_meta,omitempty"`
 	StopReason json.RawMessage `json:"stopReason,omitempty"`
-	// **UNSTABLE** Token usage for completed foreground work.
-	//
-	// Optional; omitted or 'null' means not reported.
-	Usage *Usage `json:"usage,omitempty"`
 }
 
 // UnmarshalJSON decodes the None variant of the IdleStateUpdate schema definition's JSON into v.
@@ -7280,15 +7179,13 @@ func (v *IdleStateUpdateNone) decodeKeys(b []byte, _ map[string]json.RawMessage)
 	type Alias IdleStateUpdateNone
 	var s struct {
 		Alias
-		Meta  json.RawMessage `json:"_meta"`
-		Usage json.RawMessage `json:"usage"`
+		Meta json.RawMessage `json:"_meta"`
 	}
 	if err := json.Unmarshal(b, &s); err != nil {
 		return fmt.Errorf("IdleStateUpdateNone: %w", err)
 	}
 	a := s.Alias
 	a.Meta = orZero[map[string]any](s.Meta)
-	a.Usage = orZero[*Usage](s.Usage)
 	a.StopReason = absentIfNull(a.StopReason)
 	*v = IdleStateUpdateNone(a)
 	return nil
@@ -7296,69 +7193,29 @@ func (v *IdleStateUpdateNone) decodeKeys(b []byte, _ map[string]json.RawMessage)
 
 // IdleStateUpdate is the IdleStateUpdate schema definition.
 //
-// **UNSTABLE**
+// Foreground work is not in progress. The parent can give the child more work.
 //
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
-// The child is ready to process another prompt.
-//
-// An omitted, 'null', or malformed 'stopReason' means not reported.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+// An omitted or 'null' 'stopReason' means not reported.
 type IdleStateUpdate struct {
 	// The work ended successfully.
-	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 	EndTurn *IdleStateUpdateEndTurn `json:"-"`
 	// The work ended because the agent reached the maximum number of tokens.
-	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 	MaxTokens *IdleStateUpdateMaxTokens `json:"-"`
 	// The work ended because the agent reached the maximum number of allowed
 	// agent requests.
-	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 	MaxTurnRequests *IdleStateUpdateMaxTurnRequests `json:"-"`
 	// The work ended because the agent refused to continue.
-	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 	Refusal *IdleStateUpdateRefusal `json:"-"`
 	// The work was cancelled.
-	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 	Cancelled *IdleStateUpdateCancelled `json:"-"`
 	// The work ended because something failed.
-	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 	Error *IdleStateUpdateError `json:"-"`
 	// Custom or future stop reason.
 	//
 	// Values beginning with '_' are reserved for implementation-specific
 	// extensions. Other unknown values are reserved for future ACP variants.
-	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 	Other *IdleStateUpdateOther `json:"-"`
 	// No stop reason: 'stopReason' is omitted or 'null'.
-	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 	None *IdleStateUpdateNone `json:"-"`
 }
 
@@ -7624,7 +7481,7 @@ type Implementation struct {
 	// Intended for UI and end-user contexts and optimized to be human-readable
 	// and easily understood.
 	//
-	// If not provided, the name should be used for display.
+	// If not provided, the name SHOULD be used for display.
 	Title *string `json:"title,omitempty"`
 	// Version of the implementation. Can be displayed to the user or used
 	// for debugging or metrics purposes. (e.g. "1.0.0").
@@ -7765,7 +7622,7 @@ type InitializeResponse struct {
 	// The protocol version the client specified if supported by the agent,
 	// or the latest protocol version supported by the agent.
 	//
-	// The client should disconnect, if it doesn't support this version.
+	// The client SHOULD disconnect, if it doesn't support this version.
 	ProtocolVersion ProtocolVersion `json:"protocolVersion"`
 }
 
@@ -8176,11 +8033,11 @@ type LoadSessionRequest struct {
 	//
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// Additional workspace roots to activate for this session. Each path must be absolute.
+	// Additional workspace roots to activate for this session. Each path MUST be absolute.
 	//
 	// When omitted or empty, no additional roots are activated. When non-empty,
 	// this is the complete resulting additional-root list for the loaded
-	// session. It may differ from any previously used or reported list as long as
+	// session. It MAY differ from any previously used or reported list as long as
 	// the request 'cwd' matches the session's 'cwd'.
 	AdditionalDirectories []string `json:"additionalDirectories,omitempty"`
 	// The working directory for this session. Must be an absolute path.
@@ -8191,7 +8048,7 @@ type LoadSessionRequest struct {
 	SessionId SessionId `json:"sessionId"`
 	// System-level instructions for the loaded session.
 	//
-	// Optional. Omitted and 'null' are equivalent. The Agent may then keep a
+	// Optional. Omitted and 'null' are equivalent. The Agent MAY then keep a
 	// system prompt it stored with the session or use its default instructions.
 	// Clients MUST only send this when the Agent advertises
 	// 'sessionCapabilities.systemPrompt', and SHOULD send the same value they used
@@ -10518,7 +10375,7 @@ type NewSessionRequest struct {
 	//
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// Additional workspace roots for this session. Each path must be absolute.
+	// Additional workspace roots for this session. Each path MUST be absolute.
 	//
 	// These expand the session's filesystem scope without changing 'cwd', which
 	// remains the base for relative paths. When omitted or empty, no
@@ -10978,11 +10835,7 @@ func (v PermissionOptionKind) known() bool {
 
 // Plan is the Plan schema definition.
 //
-// An execution plan for accomplishing complex tasks.
-//
-// Plans consist of multiple entries representing individual tasks or goals.
-// Agents report plans to clients to provide visibility into their execution strategy.
-// Plans can evolve during execution as the agent discovers new requirements or completes tasks.
+// A checklist sent with the 'plan' session update.
 //
 // See protocol docs: [Agent Plan](https://agentclientprotocol.com/protocol/v1/agent-plan)
 type Plan struct {
@@ -10994,8 +10847,8 @@ type Plan struct {
 	Meta map[string]any `json:"_meta,omitempty"`
 	// The list of tasks to be accomplished.
 	//
-	// When updating a plan, the agent must send a complete list of all entries
-	// with their current status. The client replaces the entire plan with each update.
+	// The Agent MUST send all entries with their current status.
+	// The Client MUST replace the entire checklist with each update.
 	Entries []PlanEntry `json:"entries"`
 }
 
@@ -11061,21 +10914,13 @@ func (v *Plan) validate(how validation) error {
 
 // PlanCapabilities is the PlanCapabilities schema definition.
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Capabilities for receiving 'plan_update' and 'plan_removed' session updates.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type PlanCapabilities struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
 	// these keys.
 	//
-	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
 }
 
@@ -11264,94 +11109,25 @@ func (v PlanEntryStatus) known() bool {
 	return false
 }
 
-// PlanFile is the PlanFile schema definition.
-//
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
-// A plan represented by a file URI.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
-type PlanFile struct {
-	// The _meta property is reserved by ACP to allow clients and agents to attach additional
-	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
-	// these keys.
-	//
-	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
-	Meta map[string]any `json:"_meta,omitempty"`
-	// The plan ID to update.
-	PlanId PlanId `json:"planId"`
-	// The URI of the file containing the plan.
-	Uri string `json:"uri"`
-}
-
-// UnmarshalJSON decodes the PlanFile schema definition's JSON into v.
-func (v *PlanFile) UnmarshalJSON(b []byte) error {
-	m, err := objectKeys(b, "PlanFile")
-	if err != nil {
-		return err
-	}
-	return v.decodeKeys(b, m)
-}
-
-// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
-// does. It may fold the keys of m.
-func (v *PlanFile) decodeKeys(b []byte, m map[string]json.RawMessage) error {
-	if err := requireKeys(b, m, "PlanFile", "planId", "uri"); err != nil {
-		return err
-	}
-	type Alias PlanFile
-	var s struct {
-		Alias
-		Meta json.RawMessage `json:"_meta"`
-	}
-	if err := json.Unmarshal(b, &s); err != nil {
-		return fmt.Errorf("PlanFile: %w", err)
-	}
-	a := s.Alias
-	a.Meta = orZero[map[string]any](s.Meta)
-	*v = PlanFile(a)
-	return nil
-}
-
 // PlanId is the PlanId schema definition.
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Unique identifier for a plan within a session.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type PlanId string
 
 // PlanItems is the PlanItems schema definition.
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // A plan represented as structured entries.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type PlanItems struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
 	// these keys.
 	//
-	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
 	// The list of tasks to be accomplished.
 	//
-	// When updating an item-based plan, the agent must send a complete list of all entries
-	// with their current status. The client replaces that plan with each update.
+	// The Agent MUST send all entries with their current status.
+	// The Client MUST replace the checklist with this 'planId' on each update.
 	Entries []PlanEntry `json:"entries"`
 	// The plan ID to update.
 	PlanId PlanId `json:"planId"`
@@ -11419,24 +11195,22 @@ func (v *PlanItems) validate(how validation) error {
 
 // PlanMarkdown is the PlanMarkdown schema definition.
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
-// A plan represented as raw markdown content.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+// A plan represented as Markdown.
 type PlanMarkdown struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
 	// these keys.
 	//
-	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// Markdown content for the plan.
+	// The complete plan as Markdown, not just the text that changed.
 	Content string `json:"content"`
+	// The absolute path of the file that holds this plan.
+	//
+	// Omitted and 'null' both mean the plan has no file. A supplied path MUST
+	// be absolute. 'content' is the plan to display whether or not 'path' is set.
+	// Clients can use 'path' to open the file.
+	Path *string `json:"path,omitempty"`
 	// The plan ID to update.
 	PlanId PlanId `json:"planId"`
 }
@@ -11460,35 +11234,50 @@ func (v *PlanMarkdown) decodeKeys(b []byte, m map[string]json.RawMessage) error 
 	var s struct {
 		Alias
 		Meta json.RawMessage `json:"_meta"`
+		Path json.RawMessage `json:"path"`
 	}
 	if err := json.Unmarshal(b, &s); err != nil {
 		return fmt.Errorf("PlanMarkdown: %w", err)
 	}
 	a := s.Alias
 	a.Meta = orZero[map[string]any](s.Meta)
+	a.Path = orZero[*string](s.Path)
 	*v = PlanMarkdown(a)
+	return nil
+}
+
+// Validate returns an error if v does not satisfy the PlanMarkdown schema definition.
+func (v *PlanMarkdown) Validate() error {
+	return v.validate(validation{
+		abs:    filepath.IsAbs,
+		closed: true,
+	})
+}
+
+func (v *PlanMarkdown) validate(how validation) error {
+	if v.Path != nil && !how.abs(*v.Path) {
+		return &ValidationError{
+			Type:  "PlanMarkdown",
+			Field: "path",
+			Value: *v.Path,
+			Rule:  RuleAbsolutePath,
+			msg:   fmt.Sprintf("PlanMarkdown: path: %q is not an absolute path", *v.Path),
+		}
+	}
 	return nil
 }
 
 // PlanRemoved is the PlanRemoved schema definition.
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Removal notice for a plan identified by ID.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type PlanRemoved struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
 	// these keys.
 	//
-	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// The plan ID to remove.
+	// The plan ID to remove. Clients MUST ignore a removal for an unknown ID.
 	PlanId PlanId `json:"planId"`
 }
 
@@ -11523,23 +11312,15 @@ func (v *PlanRemoved) decodeKeys(b []byte, m map[string]json.RawMessage) error {
 
 // PlanUpdate is the PlanUpdate schema definition.
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // A content update for a plan identified by ID.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type PlanUpdate struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
 	// these keys.
 	//
-	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// The updated plan content.
+	// Replaces the whole plan with this 'planId', even if its 'type' changes.
 	Plan PlanUpdateContent `json:"plan"`
 }
 
@@ -11593,21 +11374,17 @@ func (v *PlanUpdate) validate(how validation) error {
 // "items".
 //
 // Structured plan entries.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type PlanUpdateContentItems struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
 	// these keys.
 	//
-	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
 	// The list of tasks to be accomplished.
 	//
-	// When updating an item-based plan, the agent must send a complete list of all entries
-	// with their current status. The client replaces that plan with each update.
+	// The Agent MUST send all entries with their current status.
+	// The Client MUST replace the checklist with this 'planId' on each update.
 	Entries []PlanEntry `json:"entries"`
 	// The plan ID to update.
 	PlanId PlanId `json:"planId"`
@@ -11674,78 +11451,27 @@ func (v *PlanUpdateContentItems) validate(how validation) error {
 	return nil
 }
 
-// PlanUpdateContentFile is the "file" variant of the PlanUpdateContent schema definition.
-//
-// Its Type field holds the "type" discriminator, which the schema fixes at
-// "file".
-//
-// A URI pointing to a file containing the plan.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
-type PlanUpdateContentFile struct {
-	// The _meta property is reserved by ACP to allow clients and agents to attach additional
-	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
-	// these keys.
-	//
-	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
-	Meta map[string]any `json:"_meta,omitempty"`
-	// The plan ID to update.
-	PlanId PlanId `json:"planId"`
-	Type   string `json:"type"`
-	// The URI of the file containing the plan.
-	Uri string `json:"uri"`
-}
-
-// UnmarshalJSON decodes the "file" variant of the PlanUpdateContent schema definition's JSON into v.
-func (v *PlanUpdateContentFile) UnmarshalJSON(b []byte) error {
-	m, err := objectKeys(b, "PlanUpdateContentFile")
-	if err != nil {
-		return err
-	}
-	return v.decodeKeys(b, m)
-}
-
-// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
-// does. It may fold the keys of m.
-func (v *PlanUpdateContentFile) decodeKeys(b []byte, m map[string]json.RawMessage) error {
-	if err := requireKeys(b, m, "PlanUpdateContentFile", "planId", "uri"); err != nil {
-		return err
-	}
-	type Alias PlanUpdateContentFile
-	var s struct {
-		Alias
-		Meta json.RawMessage `json:"_meta"`
-	}
-	if err := json.Unmarshal(b, &s); err != nil {
-		return fmt.Errorf("PlanUpdateContentFile: %w", err)
-	}
-	a := s.Alias
-	a.Meta = orZero[map[string]any](s.Meta)
-	*v = PlanUpdateContentFile(a)
-	return nil
-}
-
 // PlanUpdateContentMarkdown is the "markdown" variant of the PlanUpdateContent schema definition.
 //
 // Its Type field holds the "type" discriminator, which the schema fixes at
 // "markdown".
 //
-// Raw markdown content for the plan.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+// The complete plan as Markdown.
 type PlanUpdateContentMarkdown struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
 	// these keys.
 	//
-	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// Markdown content for the plan.
+	// The complete plan as Markdown, not just the text that changed.
 	Content string `json:"content"`
+	// The absolute path of the file that holds this plan.
+	//
+	// Omitted and 'null' both mean the plan has no file. A supplied path MUST
+	// be absolute. 'content' is the plan to display whether or not 'path' is set.
+	// Clients can use 'path' to open the file.
+	Path *string `json:"path,omitempty"`
 	// The plan ID to update.
 	PlanId PlanId `json:"planId"`
 	Type   string `json:"type"`
@@ -11770,45 +11496,46 @@ func (v *PlanUpdateContentMarkdown) decodeKeys(b []byte, m map[string]json.RawMe
 	var s struct {
 		Alias
 		Meta json.RawMessage `json:"_meta"`
+		Path json.RawMessage `json:"path"`
 	}
 	if err := json.Unmarshal(b, &s); err != nil {
 		return fmt.Errorf("PlanUpdateContentMarkdown: %w", err)
 	}
 	a := s.Alias
 	a.Meta = orZero[map[string]any](s.Meta)
+	a.Path = orZero[*string](s.Path)
 	*v = PlanUpdateContentMarkdown(a)
+	return nil
+}
+
+// Validate returns an error if v does not satisfy the "markdown" variant of the PlanUpdateContent schema definition.
+func (v *PlanUpdateContentMarkdown) Validate() error {
+	return v.validate(validation{
+		abs:    filepath.IsAbs,
+		closed: true,
+	})
+}
+
+func (v *PlanUpdateContentMarkdown) validate(how validation) error {
+	if v.Path != nil && !how.abs(*v.Path) {
+		return &ValidationError{
+			Type:  "PlanUpdateContentMarkdown",
+			Field: "path",
+			Value: *v.Path,
+			Rule:  RuleAbsolutePath,
+			msg:   fmt.Sprintf("PlanUpdateContentMarkdown: path: %q is not an absolute path", *v.Path),
+		}
+	}
 	return nil
 }
 
 // PlanUpdateContent is the PlanUpdateContent schema definition.
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Updated content for a plan.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type PlanUpdateContent struct {
 	// Structured plan entries.
-	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 	Items *PlanUpdateContentItems `json:"-"`
-	// A URI pointing to a file containing the plan.
-	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
-	File *PlanUpdateContentFile `json:"-"`
-	// Raw markdown content for the plan.
-	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+	// The complete plan as Markdown.
 	Markdown *PlanUpdateContentMarkdown `json:"-"`
 	// Unknown holds a payload whose "type" names no variant this SDK knows, as it was received.
 	// MarshalJSON writes it back unchanged when no variant is set.
@@ -11825,7 +11552,7 @@ func (u *PlanUpdateContent) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, &m); err != nil {
 		return fmt.Errorf("PlanUpdateContent: %w", err)
 	}
-	foldKeys(b, m, "type", "planId", "entries", "uri", "content")
+	foldKeys(b, m, "type", "planId", "entries", "content")
 	var disc string
 	if v, ok := m["type"]; ok {
 		if err := json.Unmarshal(v, &disc); err != nil {
@@ -11839,13 +11566,6 @@ func (u *PlanUpdateContent) UnmarshalJSON(b []byte) error {
 			return fmt.Errorf("PlanUpdateContent: type \"items\": %w", err)
 		}
 		u.Items = &v
-		return nil
-	case "file":
-		var v PlanUpdateContentFile
-		if err := v.decodeKeys(b, m); err != nil {
-			return fmt.Errorf("PlanUpdateContent: type \"file\": %w", err)
-		}
-		u.File = &v
 		return nil
 	case "markdown":
 		var v PlanUpdateContentMarkdown
@@ -11877,18 +11597,6 @@ func (u *PlanUpdateContent) UnmarshalJSON(b []byte) error {
 		if _, ok := m["planId"]; !ok {
 			match = false
 		}
-		if _, ok := m["uri"]; !ok {
-			match = false
-		}
-		if match {
-			fit = append(fit, "File")
-		}
-	}
-	{
-		match := true
-		if _, ok := m["planId"]; !ok {
-			match = false
-		}
 		if _, ok := m["content"]; !ok {
 			match = false
 		}
@@ -11904,13 +11612,6 @@ func (u *PlanUpdateContent) UnmarshalJSON(b []byte) error {
 				return fmt.Errorf("PlanUpdateContent: variant Items: %w", err)
 			}
 			u.Items = &v
-			return nil
-		case "File":
-			var v PlanUpdateContentFile
-			if err := v.decodeKeys(b, m); err != nil {
-				return fmt.Errorf("PlanUpdateContent: variant File: %w", err)
-			}
-			u.File = &v
 			return nil
 		case "Markdown":
 			var v PlanUpdateContentMarkdown
@@ -11930,11 +11631,6 @@ func (u PlanUpdateContent) MarshalJSON() ([]byte, error) {
 	if u.Items != nil {
 		v := *u.Items
 		v.Type = "items"
-		return json.Marshal(v)
-	}
-	if u.File != nil {
-		v := *u.File
-		v.Type = "file"
 		return json.Marshal(v)
 	}
 	if u.Markdown != nil {
@@ -11961,9 +11657,6 @@ func (u *PlanUpdateContent) validate(how validation) error {
 	if u.Items != nil {
 		count++
 	}
-	if u.File != nil {
-		count++
-	}
 	if u.Markdown != nil {
 		count++
 	}
@@ -11980,6 +11673,11 @@ func (u *PlanUpdateContent) validate(how validation) error {
 	if u.Items != nil {
 		if err := u.Items.validate(how); err != nil {
 			return fmt.Errorf("PlanUpdateContent: variant Items: %w", err)
+		}
+	}
+	if u.Markdown != nil {
+		if err := u.Markdown.validate(how); err != nil {
+			return fmt.Errorf("PlanUpdateContent: variant Markdown: %w", err)
 		}
 	}
 	return nil
@@ -13021,19 +12719,11 @@ func (v *RequestPermissionResponse) validate(how validation) error {
 
 // RequiresActionStateUpdate is the RequiresActionStateUpdate schema definition.
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Foreground work is blocked on user action.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type RequiresActionStateUpdate struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta map[string]any `json:"_meta,omitempty"`
 }
 
@@ -13160,11 +12850,11 @@ type ResumeSessionRequest struct {
 	//
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// Additional workspace roots to activate for this session. Each path must be absolute.
+	// Additional workspace roots to activate for this session. Each path MUST be absolute.
 	//
 	// When omitted or empty, no additional roots are activated. When non-empty,
 	// this is the complete resulting additional-root list for the resumed
-	// session. It may differ from any previously used or reported list as long as
+	// session. It MAY differ from any previously used or reported list as long as
 	// the request 'cwd' matches the session's 'cwd'.
 	AdditionalDirectories []string `json:"additionalDirectories,omitempty"`
 	// The working directory for this session. Must be an absolute path.
@@ -13175,7 +12865,7 @@ type ResumeSessionRequest struct {
 	SessionId SessionId `json:"sessionId"`
 	// System-level instructions for the resumed session.
 	//
-	// Optional. Omitted and 'null' are equivalent. The Agent may then keep a
+	// Optional. Omitted and 'null' are equivalent. The Agent MAY then keep a
 	// system prompt it stored with the session or use its default instructions.
 	// Clients MUST only send this when the Agent advertises
 	// 'sessionCapabilities.systemPrompt', and SHOULD send the same value they used
@@ -13352,19 +13042,11 @@ func (v Role) known() bool {
 
 // RunningStateUpdate is the RunningStateUpdate schema definition.
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Foreground work is in progress.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type RunningStateUpdate struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta map[string]any `json:"_meta,omitempty"`
 }
 
@@ -13482,23 +13164,15 @@ func (v *SessionAdditionalDirectoriesCapabilities) decodeKeys(b []byte, _ map[st
 
 // SessionCancelCapabilities is the SessionCancelCapabilities schema definition.
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Capability to cancel work in a subagent session without ending that session.
 //
-// Supplying '{}' advertises support; an omitted or 'null' 'cancel' does not.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+// Supplying '{}' advertises support. An omitted or 'null' 'cancel' does not.
 type SessionCancelCapabilities struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
 	// these keys.
 	//
-	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
 }
 
@@ -14497,7 +14171,7 @@ type SessionInfo struct {
 	//
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// Additional workspace roots reported for this session. Each path must be absolute.
+	// Additional workspace roots reported for this session. Each path MUST be absolute.
 	//
 	// When present, this is the complete ordered additional-root list reported
 	// by the Agent. Omitted and empty values are equivalent: the response
@@ -14673,28 +14347,36 @@ func (v *SessionListCapabilities) decodeKeys(b []byte, _ map[string]json.RawMess
 
 // SessionMessage is the SessionMessage schema definition.
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // An upsert for an inter-session message.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type SessionMessage struct {
-	// Omitted leaves metadata unchanged; 'null' removes it.
+	// Omitted leaves metadata unchanged. 'null' removes it.
 	//
 	// Implementations MUST NOT make assumptions about values in '_meta'.
 	Meta Patch[map[string]any] `json:"_meta,omitzero"`
-	// Omitted leaves content unchanged; 'null' or '[]' clears it.
+	// Omitted leaves content unchanged. 'null' or '[]' clears it.
 	// A non-empty array replaces all content.
 	Content Patch[[]ContentBlock] `json:"content,omitzero"`
 	// Identifier of this message within the enclosing session's transcript.
 	MessageId MessageId `json:"messageId"`
-	// Optional receiving session identity; omission or 'null' retains a known value.
+	// On an outgoing view, the 'messageId' of the same message's incoming view in the
+	// recipient's transcript.
+	//
+	// Omitted leaves the stored value unchanged. 'null' clears it. A value replaces it. It can arrive
+	// after the message starts streaming.
+	RecipientMessageId Patch[MessageId] `json:"recipientMessageId,omitzero"`
+	// The receiving session.
+	//
+	// Omitted leaves the stored value unchanged. 'null' clears it. A value replaces it.
 	RecipientSessionId *SessionId `json:"recipientSessionId,omitempty"`
-	// Optional sending session identity; omission or 'null' retains a known value.
+	// On an incoming view, the 'messageId' of the same message's outgoing view in the
+	// sender's transcript.
+	//
+	// Omitted leaves the stored value unchanged. 'null' clears it. A value replaces it. It can arrive
+	// after the message starts streaming.
+	SenderMessageId Patch[MessageId] `json:"senderMessageId,omitzero"`
+	// The sending session.
+	//
+	// Omitted leaves the stored value unchanged. 'null' clears it. A value replaces it.
 	SenderSessionId *SessionId `json:"senderSessionId,omitempty"`
 }
 
@@ -14718,7 +14400,9 @@ func (v *SessionMessage) decodeKeys(b []byte, m map[string]json.RawMessage) erro
 		Alias
 		Meta               json.RawMessage `json:"_meta"`
 		Content            json.RawMessage `json:"content"`
+		RecipientMessageId json.RawMessage `json:"recipientMessageId"`
 		RecipientSessionId json.RawMessage `json:"recipientSessionId"`
+		SenderMessageId    json.RawMessage `json:"senderMessageId"`
 		SenderSessionId    json.RawMessage `json:"senderSessionId"`
 	}
 	if err := json.Unmarshal(b, &s); err != nil {
@@ -14727,7 +14411,9 @@ func (v *SessionMessage) decodeKeys(b []byte, m map[string]json.RawMessage) erro
 	a := s.Alias
 	a.Meta = patchOf[map[string]any](s.Meta)
 	a.Content = patchItems[ContentBlock](s.Content)
+	a.RecipientMessageId = patchOf[MessageId](s.RecipientMessageId)
 	a.RecipientSessionId = orZero[*SessionId](s.RecipientSessionId)
+	a.SenderMessageId = patchOf[MessageId](s.SenderMessageId)
 	a.SenderSessionId = orZero[*SessionId](s.SenderSessionId)
 	*v = SessionMessage(a)
 	return nil
@@ -14754,17 +14440,12 @@ func (v *SessionMessage) validate(how validation) error {
 
 // SessionMessageChunk is the SessionMessageChunk schema definition.
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // A streamed content block of an inter-session message.
 //
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+// A chunk carries only content. The message's participants and references come from
+// 'session_message' upserts, which can arrive before, between, or after its chunks.
 type SessionMessageChunk struct {
-	// Optional and nullable chunk-scoped metadata; omitted or 'null' means none.
+	// Optional and nullable chunk-scoped metadata. Omitted or 'null' means none.
 	//
 	// Implementations MUST NOT make assumptions about values in '_meta'.
 	Meta map[string]any `json:"_meta,omitempty"`
@@ -14772,10 +14453,6 @@ type SessionMessageChunk struct {
 	Content ContentBlock `json:"content"`
 	// Identifier of this message within the enclosing session's transcript.
 	MessageId MessageId `json:"messageId"`
-	// Optional receiving session identity; omission or 'null' retains a known value.
-	RecipientSessionId *SessionId `json:"recipientSessionId,omitempty"`
-	// Optional sending session identity; omission or 'null' retains a known value.
-	SenderSessionId *SessionId `json:"senderSessionId,omitempty"`
 }
 
 // UnmarshalJSON decodes the SessionMessageChunk schema definition's JSON into v.
@@ -14796,17 +14473,13 @@ func (v *SessionMessageChunk) decodeKeys(b []byte, m map[string]json.RawMessage)
 	type Alias SessionMessageChunk
 	var s struct {
 		Alias
-		Meta               json.RawMessage `json:"_meta"`
-		RecipientSessionId json.RawMessage `json:"recipientSessionId"`
-		SenderSessionId    json.RawMessage `json:"senderSessionId"`
+		Meta json.RawMessage `json:"_meta"`
 	}
 	if err := json.Unmarshal(b, &s); err != nil {
 		return fmt.Errorf("SessionMessageChunk: %w", err)
 	}
 	a := s.Alias
 	a.Meta = orZero[map[string]any](s.Meta)
-	a.RecipientSessionId = orZero[*SessionId](s.RecipientSessionId)
-	a.SenderSessionId = orZero[*SessionId](s.SenderSessionId)
 	*v = SessionMessageChunk(a)
 	return nil
 }
@@ -15002,6 +14675,55 @@ func (v *SessionNotification) validate(how validation) error {
 	if err := v.Update.validate(how); err != nil {
 		return fmt.Errorf("SessionNotification: update: %w", err)
 	}
+	return nil
+}
+
+// SessionReference is the SessionReference schema definition.
+//
+// A display-only reference to another session that this tool call operates on,
+// such as a subagent it created, delegated to, or is waiting on.
+//
+// The referenced session must already be known to the Client through ordinary
+// session setup or a 'subagent_update' announcement. The reference does not
+// establish ownership, grant any Client-initiated controls, or report that the
+// referenced session received or finished any work.
+type SessionReference struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The referenced session.
+	SessionId SessionId `json:"sessionId"`
+}
+
+// UnmarshalJSON decodes the SessionReference schema definition's JSON into v.
+func (v *SessionReference) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "SessionReference")
+	if err != nil {
+		return err
+	}
+	return v.decodeKeys(b, m)
+}
+
+// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
+// does. It may fold the keys of m.
+func (v *SessionReference) decodeKeys(b []byte, m map[string]json.RawMessage) error {
+	if err := requireKeys(b, m, "SessionReference", "sessionId"); err != nil {
+		return err
+	}
+	type Alias SessionReference
+	var s struct {
+		Alias
+		Meta json.RawMessage `json:"_meta"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("SessionReference: %w", err)
+	}
+	a := s.Alias
+	a.Meta = orZero[map[string]any](s.Meta)
+	*v = SessionReference(a)
 	return nil
 }
 
@@ -15683,8 +15405,8 @@ type SessionUpdatePlan struct {
 	Meta map[string]any `json:"_meta,omitempty"`
 	// The list of tasks to be accomplished.
 	//
-	// When updating a plan, the agent must send a complete list of all entries
-	// with their current status. The client replaces the entire plan with each update.
+	// The Agent MUST send all entries with their current status.
+	// The Client MUST replace the entire checklist with each update.
 	Entries       []PlanEntry `json:"entries"`
 	SessionUpdate string      `json:"sessionUpdate"`
 }
@@ -15754,23 +15476,16 @@ func (v *SessionUpdatePlan) validate(how validation) error {
 // Its SessionUpdate field holds the "sessionUpdate" discriminator, which the
 // schema fixes at "plan_update".
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
-// A content update for a plan identified by ID.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+// Replaces the plan with this ID. Agents MUST NOT send this update unless
+// the Client advertised 'plan'.
 type SessionPlanUpdate struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
 	// these keys.
 	//
-	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// The updated plan content.
+	// Replaces the whole plan with this 'planId', even if its 'type' changes.
 	Plan          PlanUpdateContent `json:"plan"`
 	SessionUpdate string            `json:"sessionUpdate"`
 }
@@ -15824,23 +15539,16 @@ func (v *SessionPlanUpdate) validate(how validation) error {
 // Its SessionUpdate field holds the "sessionUpdate" discriminator, which the
 // schema fixes at "plan_removed".
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
-// Removal notice for a plan identified by ID.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+// Removes the plan with this ID. Agents MUST NOT send this update unless
+// the Client advertised 'plan'.
 type SessionUpdatePlanRemoved struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
 	// these keys.
 	//
-	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// The plan ID to remove.
+	// The plan ID to remove. Clients MUST ignore a removal for an unknown ID.
 	PlanId        PlanId `json:"planId"`
 	SessionUpdate string `json:"sessionUpdate"`
 }
@@ -16402,34 +16110,46 @@ func (v *SessionUpdateCompactionSummaryChunk) validate(how validation) error {
 // Its SessionUpdate field holds the "sessionUpdate" discriminator, which the
 // schema fixes at "subagent_update".
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Announces a child session created and owned by this session, or updates
 // that ownership association's metadata.
 //
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+// Agents MUST only send this update when the Client advertised
+// the 'subagents' Client capability.
+//
+// See protocol docs: [Subagents](https://agentclientprotocol.com/protocol/v1/subagents)
 type SessionSubagentUpdate struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
 	// these keys.
 	//
-	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
-	// Omitted means unchanged; 'null' removes the metadata.
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
+	// Omitted means unchanged. 'null' removes the metadata.
 	Meta Patch[map[string]any] `json:"_meta,omitzero"`
+	// Additional workspace roots for the child. Each path MUST be absolute.
+	//
+	// Optional and nullable. Omitted means unchanged. 'null' clears the
+	// reported value. While unset, the child inherits its immediate parent's
+	// effective additional directories, independently of 'cwd'. A concrete
+	// array replaces the whole list. '[]' reports no additional directories.
+	// Clients use these values for the child's root set.
+	AdditionalDirectories Patch[[]string] `json:"additionalDirectories,omitzero"`
 	// Client-initiated session mutations permitted for this subagent session.
 	//
-	// Omitted means unchanged; 'null' clears the capability set and disables
+	// Omitted means unchanged. 'null' clears the capability set and disables
 	// child mutations. If never supplied, no session mutations are permitted.
 	// Read-only operations retain their normal protocol semantics and capability
 	// requirements. A concrete object replaces the whole capability set.
 	Capabilities Patch[SubagentSessionCapabilities] `json:"capabilities,omitzero"`
+	// The child's working directory. Must be an absolute path.
+	//
+	// Optional and nullable. Omitted means unchanged. 'null' clears the
+	// reported value. While unset, the child inherits its immediate parent's
+	// effective working directory. Clients use this value for the child's
+	// root set and as the default terminal working directory.
+	Cwd Patch[string] `json:"cwd,omitzero"`
 	// The parent's human-readable description of the child's role or purpose.
 	//
-	// Omitted means unchanged; 'null' clears it. If unset, the Client chooses
+	// Omitted means unchanged. 'null' clears it. If unset, the Client chooses
 	// a fallback presentation. This is current display metadata, not the
 	// history of instructions sent to the child.
 	Description Patch[string] `json:"description,omitzero"`
@@ -16438,14 +16158,14 @@ type SessionSubagentUpdate struct {
 	SessionUpdate string    `json:"sessionUpdate"`
 	// Current state snapshot for the child session.
 	//
-	// Omitted means unchanged; 'null' clears the current activity without
+	// Omitted means unchanged. 'null' clears the current activity without
 	// asserting idle or sending an 'unknown' snapshot. A concrete state
 	// replaces the previous state object wholesale. If never supplied, the
 	// current activity is unset/unconfirmed.
 	State Patch[StateUpdate] `json:"state,omitzero"`
 	// The parent's human-readable display title for this child. It need not be unique.
 	//
-	// Omitted means unchanged; 'null' clears it. If unset, the Client chooses
+	// Omitted means unchanged. 'null' clears it. If unset, the Client chooses
 	// a fallback presentation.
 	Title Patch[string] `json:"title,omitzero"`
 }
@@ -16496,6 +16216,30 @@ func (v *SessionSubagentUpdate) Validate() error {
 }
 
 func (v *SessionSubagentUpdate) validate(how validation) error {
+	if pv, ok := v.AdditionalDirectories.Value(); ok {
+		for i, x := range pv {
+			if !how.abs(x) {
+				return &ValidationError{
+					Type:  "SessionSubagentUpdate",
+					Field: fmt.Sprintf("additionalDirectories[%d]", i),
+					Value: x,
+					Rule:  RuleAbsolutePath,
+					msg:   fmt.Sprintf("SessionSubagentUpdate: additionalDirectories[%d]: %q is not an absolute path", i, x),
+				}
+			}
+		}
+	}
+	if pv, ok := v.Cwd.Value(); ok {
+		if !how.abs(pv) {
+			return &ValidationError{
+				Type:  "SessionSubagentUpdate",
+				Field: "cwd",
+				Value: pv,
+				Rule:  RuleAbsolutePath,
+				msg:   fmt.Sprintf("SessionSubagentUpdate: cwd: %q is not an absolute path", pv),
+			}
+		}
+	}
 	if pv, ok := v.State.Value(); ok {
 		if err := pv.validate(how); err != nil {
 			return fmt.Errorf("SessionSubagentUpdate: state: %w", err)
@@ -16509,29 +16253,42 @@ func (v *SessionSubagentUpdate) validate(how validation) error {
 // Its SessionUpdate field holds the "sessionUpdate" discriminator, which the
 // schema fixes at "session_message".
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // A message upsert observed in this session's transcript, sent to or
 // received from another session.
 //
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+// Agents MUST only send this update when the Client advertised
+// the 'subagents' Client capability.
+//
+// See protocol docs: [Session-directed messages](https://agentclientprotocol.com/protocol/v1/prompt-turn#session-directed-messages)
 type SessionUpdateSessionMessage struct {
-	// Omitted leaves metadata unchanged; 'null' removes it.
+	// Omitted leaves metadata unchanged. 'null' removes it.
 	//
 	// Implementations MUST NOT make assumptions about values in '_meta'.
 	Meta Patch[map[string]any] `json:"_meta,omitzero"`
-	// Omitted leaves content unchanged; 'null' or '[]' clears it.
+	// Omitted leaves content unchanged. 'null' or '[]' clears it.
 	// A non-empty array replaces all content.
 	Content Patch[[]ContentBlock] `json:"content,omitzero"`
 	// Identifier of this message within the enclosing session's transcript.
 	MessageId MessageId `json:"messageId"`
-	// Optional receiving session identity; omission or 'null' retains a known value.
+	// On an outgoing view, the 'messageId' of the same message's incoming view in the
+	// recipient's transcript.
+	//
+	// Omitted leaves the stored value unchanged. 'null' clears it. A value replaces it. It can arrive
+	// after the message starts streaming.
+	RecipientMessageId Patch[MessageId] `json:"recipientMessageId,omitzero"`
+	// The receiving session.
+	//
+	// Omitted leaves the stored value unchanged. 'null' clears it. A value replaces it.
 	RecipientSessionId *SessionId `json:"recipientSessionId,omitempty"`
-	// Optional sending session identity; omission or 'null' retains a known value.
+	// On an incoming view, the 'messageId' of the same message's outgoing view in the
+	// sender's transcript.
+	//
+	// Omitted leaves the stored value unchanged. 'null' clears it. A value replaces it. It can arrive
+	// after the message starts streaming.
+	SenderMessageId Patch[MessageId] `json:"senderMessageId,omitzero"`
+	// The sending session.
+	//
+	// Omitted leaves the stored value unchanged. 'null' clears it. A value replaces it.
 	SenderSessionId *SessionId `json:"senderSessionId,omitempty"`
 	SessionUpdate   string     `json:"sessionUpdate"`
 }
@@ -16556,7 +16313,9 @@ func (v *SessionUpdateSessionMessage) decodeKeys(b []byte, m map[string]json.Raw
 		Alias
 		Meta               json.RawMessage `json:"_meta"`
 		Content            json.RawMessage `json:"content"`
+		RecipientMessageId json.RawMessage `json:"recipientMessageId"`
 		RecipientSessionId json.RawMessage `json:"recipientSessionId"`
+		SenderMessageId    json.RawMessage `json:"senderMessageId"`
 		SenderSessionId    json.RawMessage `json:"senderSessionId"`
 	}
 	if err := json.Unmarshal(b, &s); err != nil {
@@ -16565,7 +16324,9 @@ func (v *SessionUpdateSessionMessage) decodeKeys(b []byte, m map[string]json.Raw
 	a := s.Alias
 	a.Meta = patchOf[map[string]any](s.Meta)
 	a.Content = patchItems[ContentBlock](s.Content)
+	a.RecipientMessageId = patchOf[MessageId](s.RecipientMessageId)
 	a.RecipientSessionId = orZero[*SessionId](s.RecipientSessionId)
+	a.SenderMessageId = patchOf[MessageId](s.SenderMessageId)
 	a.SenderSessionId = orZero[*SessionId](s.SenderSessionId)
 	*v = SessionUpdateSessionMessage(a)
 	return nil
@@ -16595,29 +16356,22 @@ func (v *SessionUpdateSessionMessage) validate(how validation) error {
 // Its SessionUpdate field holds the "sessionUpdate" discriminator, which the
 // schema fixes at "session_message_chunk".
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // One content block appended to a sent or received session message.
 //
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+// Agents MUST only send this update when the Client advertised
+// the 'subagents' Client capability.
+//
+// See protocol docs: [Session-directed messages](https://agentclientprotocol.com/protocol/v1/prompt-turn#session-directed-messages)
 type SessionUpdateSessionMessageChunk struct {
-	// Optional and nullable chunk-scoped metadata; omitted or 'null' means none.
+	// Optional and nullable chunk-scoped metadata. Omitted or 'null' means none.
 	//
 	// Implementations MUST NOT make assumptions about values in '_meta'.
 	Meta map[string]any `json:"_meta,omitempty"`
 	// A single content block appended to the message.
 	Content ContentBlock `json:"content"`
 	// Identifier of this message within the enclosing session's transcript.
-	MessageId MessageId `json:"messageId"`
-	// Optional receiving session identity; omission or 'null' retains a known value.
-	RecipientSessionId *SessionId `json:"recipientSessionId,omitempty"`
-	// Optional sending session identity; omission or 'null' retains a known value.
-	SenderSessionId *SessionId `json:"senderSessionId,omitempty"`
-	SessionUpdate   string     `json:"sessionUpdate"`
+	MessageId     MessageId `json:"messageId"`
+	SessionUpdate string    `json:"sessionUpdate"`
 }
 
 // UnmarshalJSON decodes the "session_message_chunk" variant of the SessionUpdate schema definition's JSON into v.
@@ -16638,17 +16392,13 @@ func (v *SessionUpdateSessionMessageChunk) decodeKeys(b []byte, m map[string]jso
 	type Alias SessionUpdateSessionMessageChunk
 	var s struct {
 		Alias
-		Meta               json.RawMessage `json:"_meta"`
-		RecipientSessionId json.RawMessage `json:"recipientSessionId"`
-		SenderSessionId    json.RawMessage `json:"senderSessionId"`
+		Meta json.RawMessage `json:"_meta"`
 	}
 	if err := json.Unmarshal(b, &s); err != nil {
 		return fmt.Errorf("SessionUpdateSessionMessageChunk: %w", err)
 	}
 	a := s.Alias
 	a.Meta = orZero[map[string]any](s.Meta)
-	a.RecipientSessionId = orZero[*SessionId](s.RecipientSessionId)
-	a.SenderSessionId = orZero[*SessionId](s.SenderSessionId)
 	*v = SessionUpdateSessionMessageChunk(a)
 	return nil
 }
@@ -16689,25 +16439,11 @@ type SessionUpdate struct {
 	// The agent's execution plan for complex tasks.
 	// See protocol docs: [Agent Plan](https://agentclientprotocol.com/protocol/v1/agent-plan)
 	Plan *SessionUpdatePlan `json:"-"`
-	// **UNSTABLE**
-	//
-	// This capability is not part of the spec yet, and may be removed or changed at any point.
-	//
-	// A content update for a plan identified by ID.
-	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+	// Replaces the plan with this ID. Agents MUST NOT send this update unless
+	// the Client advertised 'plan'.
 	PlanUpdate *SessionPlanUpdate `json:"-"`
-	// **UNSTABLE**
-	//
-	// This capability is not part of the spec yet, and may be removed or changed at any point.
-	//
-	// Removal notice for a plan identified by ID.
-	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+	// Removes the plan with this ID. Agents MUST NOT send this update unless
+	// the Client advertised 'plan'.
 	PlanRemoved *SessionUpdatePlanRemoved `json:"-"`
 	// Available commands are ready or have changed
 	AvailableCommandsUpdate *SessionAvailableCommandsUpdate `json:"-"`
@@ -16736,37 +16472,28 @@ type SessionUpdate struct {
 	// Agents MUST only send this update when the Client advertised
 	// the 'session.compaction' Client capability.
 	CompactionSummaryChunk *SessionUpdateCompactionSummaryChunk `json:"-"`
-	// **UNSTABLE**
-	//
-	// This capability is not part of the spec yet, and may be removed or changed at any point.
-	//
 	// Announces a child session created and owned by this session, or updates
 	// that ownership association's metadata.
 	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+	// Agents MUST only send this update when the Client advertised
+	// the 'subagents' Client capability.
+	//
+	// See protocol docs: [Subagents](https://agentclientprotocol.com/protocol/v1/subagents)
 	SubagentUpdate *SessionSubagentUpdate `json:"-"`
-	// **UNSTABLE**
-	//
-	// This capability is not part of the spec yet, and may be removed or changed at any point.
-	//
 	// A message upsert observed in this session's transcript, sent to or
 	// received from another session.
 	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+	// Agents MUST only send this update when the Client advertised
+	// the 'subagents' Client capability.
+	//
+	// See protocol docs: [Session-directed messages](https://agentclientprotocol.com/protocol/v1/prompt-turn#session-directed-messages)
 	SessionMessage *SessionUpdateSessionMessage `json:"-"`
-	// **UNSTABLE**
-	//
-	// This capability is not part of the spec yet, and may be removed or changed at any point.
-	//
 	// One content block appended to a sent or received session message.
 	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+	// Agents MUST only send this update when the Client advertised
+	// the 'subagents' Client capability.
+	//
+	// See protocol docs: [Session-directed messages](https://agentclientprotocol.com/protocol/v1/prompt-turn#session-directed-messages)
 	SessionMessageChunk *SessionUpdateSessionMessageChunk `json:"-"`
 	// Unknown holds a payload whose "sessionUpdate" names no variant this SDK knows, as it was received.
 	// MarshalJSON writes it back unchanged when no variant is set.
@@ -17928,14 +17655,10 @@ func (v *SetSessionModeResponse) validate(how validation) error {
 // "running".
 //
 // Foreground work is in progress.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type StateUpdateRunning struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta  map[string]any `json:"_meta,omitempty"`
 	State string         `json:"state"`
 }
@@ -17971,27 +17694,19 @@ func (v *StateUpdateRunning) decodeKeys(b []byte, _ map[string]json.RawMessage) 
 // Its State field holds the "state" discriminator, which the schema fixes at
 // "idle".
 //
-// The child is ready to process another prompt.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+// Foreground work is not in progress. The parent can give the child more work.
 type StateUpdateIdle struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta  map[string]any `json:"_meta,omitempty"`
 	State string         `json:"state"`
 	// Why foreground work stopped. The value selects one of this type's variants, which may add fields of their own.
 	//
-	// Optional. Omitted or 'null' both mean the agent is not reporting a stop reason; a malformed value is treated the same way.
+	// Optional. Omitted or 'null' both mean the agent is not reporting a stop reason.
 	//
-	// See protocol docs: [Current work state](https://agentclientprotocol.com/rfds/subagents#current-work-state)
+	// See protocol docs: [Work state](https://agentclientprotocol.com/protocol/v1/subagents#work-state)
 	StopReason *string `json:"stopReason,omitempty"`
-	// **UNSTABLE** Token usage for completed foreground work.
-	//
-	// Optional; omitted or 'null' means not reported.
-	Usage *Usage `json:"usage,omitempty"`
 }
 
 // UnmarshalJSON decodes the "idle" variant of the StateUpdate schema definition's JSON into v.
@@ -18011,7 +17726,6 @@ func (v *StateUpdateIdle) decodeKeys(b []byte, _ map[string]json.RawMessage) err
 		Alias
 		Meta       json.RawMessage `json:"_meta"`
 		StopReason json.RawMessage `json:"stopReason"`
-		Usage      json.RawMessage `json:"usage"`
 	}
 	if err := json.Unmarshal(b, &s); err != nil {
 		return fmt.Errorf("StateUpdateIdle: %w", err)
@@ -18019,7 +17733,6 @@ func (v *StateUpdateIdle) decodeKeys(b []byte, _ map[string]json.RawMessage) err
 	a := s.Alias
 	a.Meta = orZero[map[string]any](s.Meta)
 	a.StopReason = orZero[*string](s.StopReason)
-	a.Usage = orZero[*Usage](s.Usage)
 	*v = StateUpdateIdle(a)
 	return nil
 }
@@ -18030,14 +17743,10 @@ func (v *StateUpdateIdle) decodeKeys(b []byte, _ map[string]json.RawMessage) err
 // "requires_action".
 //
 // Foreground work is blocked on user action.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type StateUpdateRequiresAction struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta  map[string]any `json:"_meta,omitempty"`
 	State string         `json:"state"`
 }
@@ -18076,14 +17785,10 @@ func (v *StateUpdateRequiresAction) decodeKeys(b []byte, _ map[string]json.RawMe
 // The Agent cannot currently determine foreground activity.
 //
 // This replaces previously confirmed activity without ending the work or session.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type StateUpdateUnknown struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta  map[string]any `json:"_meta,omitempty"`
 	State string         `json:"state"`
 }
@@ -18120,10 +17825,6 @@ func (v *StateUpdateUnknown) decodeKeys(b []byte, _ map[string]json.RawMessage) 
 //
 // Values beginning with '_' are reserved for implementation-specific
 // extensions. Other unknown values are reserved for future ACP variants.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type StateUpdateOther struct {
 	// Unrecognized state discriminator.
 	State string `json:"state"`
@@ -18182,54 +17883,26 @@ func (v *StateUpdateOther) decodeKeys(b []byte, m map[string]json.RawMessage) er
 
 // StateUpdate is the StateUpdate schema definition.
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Current foreground-work state of a reusable child session.
 //
-// Each update is a whole-object snapshot. Idle does not terminate the child;
-// the parent can message it again, transitioning it back to running.
+// Each update is a whole-object snapshot. Idle does not terminate the child.
+// The parent can message it again, transitioning it back to running.
 // Background activity may still emit other session updates while idle.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type StateUpdate struct {
 	// Foreground work is in progress.
-	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 	Running *StateUpdateRunning `json:"-"`
-	// The child is ready to process another prompt.
-	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+	// Foreground work is not in progress. The parent can give the child more work.
 	Idle *StateUpdateIdle `json:"-"`
 	// Foreground work is blocked on user action.
-	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 	RequiresAction *StateUpdateRequiresAction `json:"-"`
 	// The Agent cannot currently determine foreground activity.
 	//
 	// This replaces previously confirmed activity without ending the work or session.
-	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 	Unknown *StateUpdateUnknown `json:"-"`
 	// Custom or future state.
 	//
 	// Values beginning with '_' are reserved for implementation-specific
 	// extensions. Other unknown values are reserved for future ACP variants.
-	//
-	// Deprecated: this declaration comes from the unstable ACP schema; it stays
-	// under v1 for compatibility only
-	// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 	Other *StateUpdateOther `json:"-"`
 }
 
@@ -18441,7 +18114,7 @@ const (
 	//
 	// This stop reason MUST be returned when the client sends a 'session/cancel'
 	// notification, even if the cancellation causes exceptions in underlying operations.
-	// Agents should catch these exceptions and return this semantically meaningful
+	// Agents SHOULD catch these exceptions and return this semantically meaningful
 	// response to confirm successful cancellation.
 	StopReasonCancelled StopReason = "cancelled"
 )
@@ -18657,20 +18330,12 @@ func (v *StringPropertySchema) validate(how validation) error {
 
 // SubagentCapabilities is the SubagentCapabilities schema definition.
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Capability marker for exposing reusable child sessions as restricted ACP sessions.
 //
 // Supplying '{}' advertises support for child association and state updates,
 // session-directed messages, and restricted-session semantics. The client
 // must advertise this capability before the agent sends subagent updates or
 // session-directed messages.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type SubagentCapabilities struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
@@ -18706,25 +18371,17 @@ func (v *SubagentCapabilities) decodeKeys(b []byte, _ map[string]json.RawMessage
 
 // SubagentSessionCapabilities is the SubagentSessionCapabilities schema definition.
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Client-initiated session mutations permitted for a specific subagent session.
 //
-// A mutation requires an explicit per-child capability; support for the method
+// A mutation requires an explicit per-child capability. Support for the method
 // on ordinary sessions does not grant support on a child.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 type SubagentSessionCapabilities struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
 	// these keys.
 	Meta map[string]any `json:"_meta,omitempty"`
 	// Permits the client to cancel this child's current work without ending
-	// the session. Omitted or 'null' means unsupported; an object (including
+	// the session. Omitted or 'null' means unsupported. An object (including
 	// '{}') means supported.
 	Cancel *SessionCancelCapabilities `json:"cancel,omitempty"`
 }
@@ -18759,51 +18416,60 @@ func (v *SubagentSessionCapabilities) decodeKeys(b []byte, _ map[string]json.Raw
 
 // SubagentUpdate is the SubagentUpdate schema definition.
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // Notification that the enclosing parent session created and owns a child session.
 //
 // Later updates modify the existing association's metadata, not its ownership.
 //
 // Sent on the immediate parent session. The first update for an unknown
-// ['SubagentUpdate::session_id'] announces the child and MUST be sent
+// 'sessionId' announces the child and MUST be sent
 // before any live child traffic or live message naming the child as sender
 // or recipient. Parents may message and reuse an announced child across
 // multiple operations.
-// Child events are delivered automatically on the same connection; no child
+// Child events are delivered automatically on the same connection. No child
 // load, resume, or subscription is needed.
 //
 // Only the subagent session ID is required. Omitted patch fields keep their
-// previous values; 'null' clears them. Clearing capabilities disables child
+// previous values. 'null' clears them. Clearing capabilities disables child
 // mutations. Clearing state leaves current activity unset/unconfirmed: it does
 // not imply idle, stop work, or create an 'unknown' state snapshot. A concrete
 // state replaces the entire previous state object, not the session.
 // The title and description provide the parent's display metadata for the
 // child. They do not replace the content of individual messages or operations.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+// 'cwd' and 'additionalDirectories' report where the Agent placed the child.
+// While unset, each inherits the immediate parent's effective value.
 type SubagentUpdate struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
 	// these keys.
 	//
-	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/extensibility)
-	// Omitted means unchanged; 'null' removes the metadata.
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
+	// Omitted means unchanged. 'null' removes the metadata.
 	Meta Patch[map[string]any] `json:"_meta,omitzero"`
+	// Additional workspace roots for the child. Each path MUST be absolute.
+	//
+	// Optional and nullable. Omitted means unchanged. 'null' clears the
+	// reported value. While unset, the child inherits its immediate parent's
+	// effective additional directories, independently of 'cwd'. A concrete
+	// array replaces the whole list. '[]' reports no additional directories.
+	// Clients use these values for the child's root set.
+	AdditionalDirectories Patch[[]string] `json:"additionalDirectories,omitzero"`
 	// Client-initiated session mutations permitted for this subagent session.
 	//
-	// Omitted means unchanged; 'null' clears the capability set and disables
+	// Omitted means unchanged. 'null' clears the capability set and disables
 	// child mutations. If never supplied, no session mutations are permitted.
 	// Read-only operations retain their normal protocol semantics and capability
 	// requirements. A concrete object replaces the whole capability set.
 	Capabilities Patch[SubagentSessionCapabilities] `json:"capabilities,omitzero"`
+	// The child's working directory. Must be an absolute path.
+	//
+	// Optional and nullable. Omitted means unchanged. 'null' clears the
+	// reported value. While unset, the child inherits its immediate parent's
+	// effective working directory. Clients use this value for the child's
+	// root set and as the default terminal working directory.
+	Cwd Patch[string] `json:"cwd,omitzero"`
 	// The parent's human-readable description of the child's role or purpose.
 	//
-	// Omitted means unchanged; 'null' clears it. If unset, the Client chooses
+	// Omitted means unchanged. 'null' clears it. If unset, the Client chooses
 	// a fallback presentation. This is current display metadata, not the
 	// history of instructions sent to the child.
 	Description Patch[string] `json:"description,omitzero"`
@@ -18811,14 +18477,14 @@ type SubagentUpdate struct {
 	SessionId SessionId `json:"sessionId"`
 	// Current state snapshot for the child session.
 	//
-	// Omitted means unchanged; 'null' clears the current activity without
+	// Omitted means unchanged. 'null' clears the current activity without
 	// asserting idle or sending an 'unknown' snapshot. A concrete state
 	// replaces the previous state object wholesale. If never supplied, the
 	// current activity is unset/unconfirmed.
 	State Patch[StateUpdate] `json:"state,omitzero"`
 	// The parent's human-readable display title for this child. It need not be unique.
 	//
-	// Omitted means unchanged; 'null' clears it. If unset, the Client chooses
+	// Omitted means unchanged. 'null' clears it. If unset, the Client chooses
 	// a fallback presentation.
 	Title Patch[string] `json:"title,omitzero"`
 }
@@ -18869,6 +18535,30 @@ func (v *SubagentUpdate) Validate() error {
 }
 
 func (v *SubagentUpdate) validate(how validation) error {
+	if pv, ok := v.AdditionalDirectories.Value(); ok {
+		for i, x := range pv {
+			if !how.abs(x) {
+				return &ValidationError{
+					Type:  "SubagentUpdate",
+					Field: fmt.Sprintf("additionalDirectories[%d]", i),
+					Value: x,
+					Rule:  RuleAbsolutePath,
+					msg:   fmt.Sprintf("SubagentUpdate: additionalDirectories[%d]: %q is not an absolute path", i, x),
+				}
+			}
+		}
+	}
+	if pv, ok := v.Cwd.Value(); ok {
+		if !how.abs(pv) {
+			return &ValidationError{
+				Type:  "SubagentUpdate",
+				Field: "cwd",
+				Value: pv,
+				Rule:  RuleAbsolutePath,
+				msg:   fmt.Sprintf("SubagentUpdate: cwd: %q is not an absolute path", pv),
+			}
+		}
+	}
 	if pv, ok := v.State.Value(); ok {
 		if err := pv.validate(how); err != nil {
 			return fmt.Errorf("SubagentUpdate: state: %w", err)
@@ -19009,7 +18699,7 @@ const (
 //
 // Embed a terminal created with 'terminal/create' by its id.
 //
-// The terminal must be added before calling 'terminal/release'.
+// The terminal MUST be added before calling 'terminal/release'.
 //
 // See protocol docs: [Terminal](https://agentclientprotocol.com/protocol/v1/terminals)
 type Terminal struct {
@@ -19716,7 +19406,7 @@ func (v *ToolCallContentDiff) validate(how validation) error {
 //
 // Embed a terminal created with 'terminal/create' by its id.
 //
-// The terminal must be added before calling 'terminal/release'.
+// The terminal MUST be added before calling 'terminal/release'.
 //
 // See protocol docs: [Terminal](https://agentclientprotocol.com/protocol/v1/terminals)
 type ToolCallContentTerminal struct {
@@ -19760,6 +19450,58 @@ func (v *ToolCallContentTerminal) decodeKeys(b []byte, m map[string]json.RawMess
 	return nil
 }
 
+// ToolCallContentSession is the "session" variant of the ToolCallContent schema definition.
+//
+// Its Type field holds the "type" discriminator, which the schema fixes at
+// "session".
+//
+// A display-only reference to another session, such as a subagent.
+//
+// Agents send it only when the Client advertised the 'subagents' Client
+// capability.
+//
+// See protocol docs: [Sessions](https://agentclientprotocol.com/protocol/v1/tool-calls#sessions)
+type ToolCallContentSession struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The referenced session.
+	SessionId SessionId `json:"sessionId"`
+	Type      string    `json:"type"`
+}
+
+// UnmarshalJSON decodes the "session" variant of the ToolCallContent schema definition's JSON into v.
+func (v *ToolCallContentSession) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "ToolCallContentSession")
+	if err != nil {
+		return err
+	}
+	return v.decodeKeys(b, m)
+}
+
+// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
+// does. It may fold the keys of m.
+func (v *ToolCallContentSession) decodeKeys(b []byte, m map[string]json.RawMessage) error {
+	if err := requireKeys(b, m, "ToolCallContentSession", "sessionId"); err != nil {
+		return err
+	}
+	type Alias ToolCallContentSession
+	var s struct {
+		Alias
+		Meta json.RawMessage `json:"_meta"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("ToolCallContentSession: %w", err)
+	}
+	a := s.Alias
+	a.Meta = orZero[map[string]any](s.Meta)
+	*v = ToolCallContentSession(a)
+	return nil
+}
+
 // ToolCallContent is the ToolCallContent schema definition.
 //
 // Content produced by a tool call.
@@ -19775,10 +19517,17 @@ type ToolCallContent struct {
 	Diff *ToolCallContentDiff `json:"-"`
 	// Embed a terminal created with 'terminal/create' by its id.
 	//
-	// The terminal must be added before calling 'terminal/release'.
+	// The terminal MUST be added before calling 'terminal/release'.
 	//
 	// See protocol docs: [Terminal](https://agentclientprotocol.com/protocol/v1/terminals)
 	Terminal *ToolCallContentTerminal `json:"-"`
+	// A display-only reference to another session, such as a subagent.
+	//
+	// Agents send it only when the Client advertised the 'subagents' Client
+	// capability.
+	//
+	// See protocol docs: [Sessions](https://agentclientprotocol.com/protocol/v1/tool-calls#sessions)
+	Session *ToolCallContentSession `json:"-"`
 	// Unknown holds a payload whose "type" names no variant this SDK knows, as it was received.
 	// MarshalJSON writes it back unchanged when no variant is set.
 	Unknown json.RawMessage `json:"-"`
@@ -19794,7 +19543,7 @@ func (u *ToolCallContent) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, &m); err != nil {
 		return fmt.Errorf("ToolCallContent: %w", err)
 	}
-	foldKeys(b, m, "type", "content", "path", "newText", "terminalId")
+	foldKeys(b, m, "type", "content", "path", "newText", "terminalId", "sessionId")
 	var disc string
 	if v, ok := m["type"]; ok {
 		if err := json.Unmarshal(v, &disc); err != nil {
@@ -19822,6 +19571,13 @@ func (u *ToolCallContent) UnmarshalJSON(b []byte) error {
 			return fmt.Errorf("ToolCallContent: type \"terminal\": %w", err)
 		}
 		u.Terminal = &v
+		return nil
+	case "session":
+		var v ToolCallContentSession
+		if err := v.decodeKeys(b, m); err != nil {
+			return fmt.Errorf("ToolCallContent: type \"session\": %w", err)
+		}
+		u.Session = &v
 		return nil
 	}
 	if v, ok := m["type"]; ok && string(v) != "null" {
@@ -19859,6 +19615,15 @@ func (u *ToolCallContent) UnmarshalJSON(b []byte) error {
 			fit = append(fit, "Terminal")
 		}
 	}
+	{
+		match := true
+		if _, ok := m["sessionId"]; !ok {
+			match = false
+		}
+		if match {
+			fit = append(fit, "Session")
+		}
+	}
 	if len(fit) == 1 {
 		switch fit[0] {
 		case "Content":
@@ -19882,6 +19647,13 @@ func (u *ToolCallContent) UnmarshalJSON(b []byte) error {
 			}
 			u.Terminal = &v
 			return nil
+		case "Session":
+			var v ToolCallContentSession
+			if err := v.decodeKeys(b, m); err != nil {
+				return fmt.Errorf("ToolCallContent: variant Session: %w", err)
+			}
+			u.Session = &v
+			return nil
 		}
 	}
 	u.Unknown = bytes.Clone(b)
@@ -19903,6 +19675,11 @@ func (u ToolCallContent) MarshalJSON() ([]byte, error) {
 	if u.Terminal != nil {
 		v := *u.Terminal
 		v.Type = "terminal"
+		return json.Marshal(v)
+	}
+	if u.Session != nil {
+		v := *u.Session
+		v.Type = "session"
 		return json.Marshal(v)
 	}
 	if u.Unknown != nil {
@@ -19928,6 +19705,9 @@ func (u *ToolCallContent) validate(how validation) error {
 		count++
 	}
 	if u.Terminal != nil {
+		count++
+	}
+	if u.Session != nil {
 		count++
 	}
 	if u.Unknown != nil {
@@ -20282,10 +20062,6 @@ func (v ToolKind) known() bool {
 
 // UnknownStateUpdate is the UnknownStateUpdate schema definition.
 //
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
 // The Agent cannot currently determine foreground activity.
 //
 // Report this when activity becomes unobservable, not merely because the child
@@ -20294,15 +20070,14 @@ func (v ToolKind) known() bool {
 // snapshot normally.
 //
 // This is not a task outcome or session closure. It does not cancel work, resolve
-// pending requests, or revoke capabilities; capabilities are updated separately.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+// pending requests, or revoke capabilities. If a control is no longer available,
+// the Agent updates the capabilities explicitly. Unfinished tool calls and
+// terminals stay as last reported. The Agent does not invent a final status
+// for them, and Clients do not present them as confirmed live activity.
 type UnknownStateUpdate struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
-	// Optional; omitted and 'null' mean no metadata for this state snapshot.
+	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
 	Meta map[string]any `json:"_meta,omitempty"`
 }
 
@@ -26189,6 +25964,13 @@ func (v *PromptRequest) gates(n *Negotiation, method string) error {
 	return nil
 }
 
+func (v *RequestPermissionRequest) gates(n *Negotiation, method string) error {
+	if err := v.ToolCall.gates(n, method); err != nil {
+		return err
+	}
+	return nil
+}
+
 func (v *ResumeSessionRequest) gates(n *Negotiation, method string) error {
 	if len(v.AdditionalDirectories) > 0 && n.Response.AgentCapabilities.SessionCapabilities.AdditionalDirectories == nil {
 		return &CapabilityError{
@@ -26301,8 +26083,36 @@ func (u *SessionUpdate) gates(n *Negotiation, method string) error {
 			Variant:    "plan_removed",
 		}
 	}
+	if u.ToolCall != nil {
+		if err := u.ToolCall.gates(n, method); err != nil {
+			return err
+		}
+	}
+	if u.ToolCallUpdate != nil {
+		if err := u.ToolCallUpdate.gates(n, method); err != nil {
+			return err
+		}
+	}
 	if u.ConfigOptionUpdate != nil {
 		if err := u.ConfigOptionUpdate.gates(n, method); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (v *SessionUpdateToolCall) gates(n *Negotiation, method string) error {
+	for i := range v.Content {
+		if err := v.Content[i].gates(n, method); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (v *SessionToolCallUpdate) gates(n *Negotiation, method string) error {
+	for i := range v.Content {
+		if err := v.Content[i].gates(n, method); err != nil {
 			return err
 		}
 	}
@@ -26395,6 +26205,26 @@ func (v *SystemPrompt) gates(n *Negotiation, method string) error {
 					Variant:    kind,
 				}
 			}
+		}
+	}
+	return nil
+}
+
+func (u *ToolCallContent) gates(n *Negotiation, method string) error {
+	if u.Session != nil && n.Request.ClientCapabilities.Subagents == nil {
+		return &CapabilityError{
+			Method:     method,
+			Capability: "subagents",
+			Variant:    "session",
+		}
+	}
+	return nil
+}
+
+func (v *ToolCallUpdate) gates(n *Negotiation, method string) error {
+	for i := range v.Content {
+		if err := v.Content[i].gates(n, method); err != nil {
+			return err
 		}
 	}
 	return nil

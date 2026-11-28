@@ -32,6 +32,39 @@ type Unstable struct {
 	Wires    map[string]bool
 }
 
+// SkipOpenEnumValues removes from u.Variants each value the live unstable
+// schema adds to a stable open enum, and names each one it removes. An open
+// enum decodes and re-encodes any string already, so the value needs no Go
+// name, and package unstable gets nothing for it; a new entry of any other
+// type stays, for RenderUnstable to refuse, and so does an entry with no
+// const, which is no value to skip
+// (0059-MADR-promote-stable-subagents-and-plan-operations.md, D10, the
+// owner's answer to its Q3, "Skip it", and row S30 of its fourth amendment).
+func SkipOpenEnumValues(m *model.Model, u *Unstable) []string {
+	var skipped []string
+	for _, name := range slices.Sorted(maps.Keys(u.Variants)) {
+		t := m.Type(name)
+		if t == nil || t.Kind != model.KindOpenEnum {
+			continue
+		}
+		var keep []int
+		for _, i := range u.Variants[name] {
+			value, ok := t.EntryConst(i)
+			if !ok {
+				keep = append(keep, i)
+				continue
+			}
+			skipped = append(skipped, fmt.Sprintf("%s: value %q skipped (an open enum's unstable value; 0059-MADR Q3)", name, value))
+		}
+		if len(keep) == 0 {
+			delete(u.Variants, name)
+		} else {
+			u.Variants[name] = keep
+		}
+	}
+	return skipped
+}
+
 // RenderUnstable builds and formats package unstable's generated file from m,
 // the model of load.Unstable's inputs. It returns no file when u adds
 // nothing.

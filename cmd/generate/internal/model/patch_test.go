@@ -16,6 +16,7 @@ const patchedDefs = `"Patched":{"type":"object","required":["id"],"properties":{
 	"title":{"type":["string","null"],"x-deserialize-default-on-error":true},
 	"items":{"type":["array","null"],"items":{"type":"string"},"x-deserialize-default-on-error":true,"x-deserialize-skip-invalid-items":true},
 	"strict":{"type":["string","null"]},
+	"strictItems":{"type":["array","null"],"items":{"type":"string"},"x-deserialize-skip-invalid-items":true},
 	"withDefault":{"type":["string","null"],"default":"x","x-deserialize-default-on-error":true}}},`
 
 // TestPatchRules requires a patch rule to make its property's field a Patch
@@ -56,11 +57,26 @@ func TestPatchRules(t *testing.T) {
 	}{
 		{"required", PatchRule{"Patched", "id", "s"}, "a patch rule needs an optional property"},
 		{"default", PatchRule{"Patched", "withDefault", "s"}, "a patch rule needs a property without a default"},
-		{"strict", PatchRule{"Patched", "strict", "s"}, "a patch rule needs x-deserialize-default-on-error"},
+		// A strict patch decodes through Patch's UnmarshalJSON, but no
+		// strict path skips invalid items
+		// (0059-PLAN-promote-stable-subagents-and-plan-operations.md, deviation 1).
+		{"strict, skipping invalid items", PatchRule{"Patched", "strictItems", "s"},
+			"a patch rule on an array that skips invalid items needs x-deserialize-default-on-error"},
 		{"no source", PatchRule{"Patched", "title", ""}, "it needs a definition, a property, and a source"},
 	} {
 		if _, err := build(tt.rule); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s: Build = %v, want an error containing %q", tt.name, err, tt.want)
+		}
+	}
+	// A patch rule on a property without x-deserialize-default-on-error makes
+	// a strict Patch (0059-PLAN, deviation 1).
+	if sm, err := build(PatchRule{"Patched", "strict", "s"}); err != nil {
+		t.Errorf("strict: Build = %v", err)
+	} else {
+		for _, f := range sm.Type("Patched").Fields {
+			if f.Key == "strict" && (!f.Patch || f.Type.String() != "Patch[string]" || f.Facts.DefaultOnError) {
+				t.Errorf("strict: Patch %v, %s, default on error %v", f.Patch, f.Type, f.Facts.DefaultOnError)
+			}
 		}
 	}
 	if _, err := build(PatchRule{"Patched", "title", "s"}, PatchRule{"Patched", "title", "t"}); err == nil ||
@@ -410,8 +426,10 @@ func checkCommittedPatchFields(t *testing.T, m *Model) {
 			}
 		}
 	}
-	if len(fields) != 24 {
-		t.Errorf("%d Patch fields, want 24: %v", len(fields), fields)
+	// 0059-MADR-promote-stable-subagents-and-plan-operations.md, D5, adds
+	// four rules, each on its definition and its SessionUpdate variant.
+	if len(fields) != 32 {
+		t.Errorf("%d Patch fields, want 32: %v", len(fields), fields)
 	}
 	for r := range rules {
 		found := slices.ContainsFunc(fields, func(f string) bool { return strings.HasSuffix(f, "."+r[1]) && strings.HasPrefix(f, r[0]) })

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import subprocess
 import sys
 import tempfile
@@ -30,7 +31,9 @@ def go_line() -> str:
     raise AssertionError("go.mod has no go line")
 
 
-class CompareTest(unittest.TestCase):
+class ScratchModule(unittest.TestCase):
+    """A scratch module with two v1 tags, and no tests of its own."""
+
     def setUp(self) -> None:
         self.root = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: subprocess.run(["rm", "-rf", str(self.root)], check=False))
@@ -63,6 +66,8 @@ class CompareTest(unittest.TestCase):
             status = check_api.compare(self.root, check_api.latest_release(self.root), gated, reported)
         return status, out.getvalue()
 
+
+class CompareTest(ScratchModule):
     def test_newest_tag_by_number(self) -> None:
         self.assertEqual(check_api.latest_release(self.root), "v1.10.0")
 
@@ -107,6 +112,80 @@ class CompareTest(unittest.TestCase):
                 with self.assertRaises(SystemExit) as raised:
                     self.compare(gated, reported)
                 self.assertEqual(raised.exception.code, 2)
+
+
+class BreakListTest(ScratchModule):
+    """The recorded break list (0059-MADR-promote-stable-subagents-and-plan-operations.md,
+    the owner's ruling "A recorded break list in the gate (Recommended)")."""
+
+    RECORD = "0059-MADR-promote-stable-subagents-and-plan-operations.md"
+
+    def entry(self, base: str, *lines: str) -> dict:
+        return {"base": base, "record": self.RECORD, "incompatible": list(lines)}
+
+    def compare_with(self, breaks: list[dict]) -> tuple[int, str]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            status = check_api.compare(self.root, "v1.10.0", ("",), ("rep",), breaks)
+        return status, out.getvalue()
+
+    def remove_a(self) -> None:
+        self.write("m.go", "package m\n\n// T is a type.\ntype T struct{ X int }\n")
+
+    def test_exactly_the_listed_breaks_pass(self) -> None:
+        self.remove_a()
+        status, out = self.compare_with([self.entry("v1.10.0", "A: removed")])
+        self.assertEqual(status, 0, out)
+        self.assertIn(f"check_api: break list of {self.RECORD} against v1.10.0: 1 of 1 listed break(s) occur, 0 unlisted\n", out)
+
+    def test_an_unlisted_break_fails(self) -> None:
+        self.write("m.go", "package m\n")
+        status, out = self.compare_with([self.entry("v1.10.0", "A: removed")])
+        self.assertEqual(status, 1, out)
+        self.assertIn("check_api: incompatible, not in the break list: T: removed\n", out)
+
+    def test_a_listed_break_that_does_not_occur_fails(self) -> None:
+        self.remove_a()
+        status, out = self.compare_with([self.entry("v1.10.0", "A: removed", "T: removed")])
+        self.assertEqual(status, 1, out)
+        self.assertIn("check_api: in the break list, does not occur: T: removed\n", out)
+
+    def test_the_list_does_nothing_against_another_base(self) -> None:
+        self.remove_a()
+        status, out = self.compare_with([self.entry("v1.9.0", "A: removed")])
+        self.assertEqual(status, 1, out)
+        self.assertNotIn("break list", out)
+
+    def test_malformed_lists_are_tool_errors(self) -> None:
+        cases = {
+            "not a list": {"base": "v1.10.0"},
+            "a missing key": [{"base": "v1.10.0", "incompatible": ["A: removed"]}],
+            "a base that is not a tag": [self.entry("main", "A: removed")],
+            "a record that is not a MADR": [{"base": "v1.10.0", "record": "notes.md", "incompatible": ["A: removed"]}],
+            "no line": [self.entry("v1.10.0")],
+            "a line twice": [self.entry("v1.10.0", "A: removed", "A: removed")],
+            "two entries for a base": [self.entry("v1.10.0", "A: removed"), self.entry("v1.10.0", "T: removed")],
+        }
+        for name, data in cases.items():
+            path = self.root / "breaks.json"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            with self.subTest(name=name), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as raised:
+                    check_api.load_breaks(path)
+                self.assertEqual(raised.exception.code, 2)
+        self.assertEqual(check_api.load_breaks(self.root / "absent.json"), [])
+
+
+class CommittedBreaksTest(unittest.TestCase):
+    def test_the_committed_list(self) -> None:
+        # 0059's 17 names, against v1.36.0 only; the record exists.
+        entries = check_api.load_breaks(check_api.BREAKS)
+        self.assertEqual([e["base"] for e in entries], ["v1.36.0"])
+        entry = entries[0]
+        self.assertEqual(entry["record"], BreakListTest.RECORD)
+        self.assertTrue((check_api.ROOT / "docs" / "decisions" / entry["record"]).is_file())
+        self.assertEqual(len(entry["incompatible"]), 17)
+        self.assertTrue(all(line.endswith(": removed") for line in entry["incompatible"]))
 
 
 class PackagesTest(unittest.TestCase):

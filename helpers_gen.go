@@ -159,55 +159,31 @@ func NewEmbeddedResourceResourceBlobResourceContents(blob string, uri string) Em
 }
 
 // NewIdleStateUpdateEndTurn constructs a IdleStateUpdate using the 'end_turn' variant.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 func NewIdleStateUpdateEndTurn() IdleStateUpdate {
 	return IdleStateUpdate{EndTurn: &IdleStateUpdateEndTurn{StopReason: "end_turn"}}
 }
 
 // NewIdleStateUpdateMaxTokens constructs a IdleStateUpdate using the 'max_tokens' variant.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 func NewIdleStateUpdateMaxTokens() IdleStateUpdate {
 	return IdleStateUpdate{MaxTokens: &IdleStateUpdateMaxTokens{StopReason: "max_tokens"}}
 }
 
 // NewIdleStateUpdateMaxTurnRequests constructs a IdleStateUpdate using the 'max_turn_requests' variant.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 func NewIdleStateUpdateMaxTurnRequests() IdleStateUpdate {
 	return IdleStateUpdate{MaxTurnRequests: &IdleStateUpdateMaxTurnRequests{StopReason: "max_turn_requests"}}
 }
 
 // NewIdleStateUpdateRefusal constructs a IdleStateUpdate using the 'refusal' variant.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 func NewIdleStateUpdateRefusal() IdleStateUpdate {
 	return IdleStateUpdate{Refusal: &IdleStateUpdateRefusal{StopReason: "refusal"}}
 }
 
 // NewIdleStateUpdateCancelled constructs a IdleStateUpdate using the 'cancelled' variant.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 func NewIdleStateUpdateCancelled() IdleStateUpdate {
 	return IdleStateUpdate{Cancelled: &IdleStateUpdateCancelled{StopReason: "cancelled"}}
 }
 
 // NewIdleStateUpdateError constructs a IdleStateUpdate using the 'error' variant.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 func NewIdleStateUpdateError() IdleStateUpdate {
 	return IdleStateUpdate{Error: &IdleStateUpdateError{StopReason: "error"}}
 }
@@ -215,19 +191,11 @@ func NewIdleStateUpdateError() IdleStateUpdate {
 // NewIdleStateUpdateOther constructs a IdleStateUpdate using its Other variant.
 // Keys the variant does not declare go in its Extra field, which MarshalJSON writes
 // after the declared ones; a key a declared field writes is not taken from Extra.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 func NewIdleStateUpdateOther(stopReason string) IdleStateUpdate {
 	return IdleStateUpdate{Other: &IdleStateUpdateOther{StopReason: stopReason}}
 }
 
 // NewIdleStateUpdateNone constructs a IdleStateUpdate using its None variant.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 func NewIdleStateUpdateNone() IdleStateUpdate {
 	return IdleStateUpdate{None: &IdleStateUpdateNone{}}
 }
@@ -296,10 +264,6 @@ func NewMultiSelectItemsTitled(anyOf []EnumOption) MultiSelectItems {
 }
 
 // NewPlanUpdateContentItems constructs a PlanUpdateContent using the 'items' variant.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 func NewPlanUpdateContentItems(planId PlanId, entries []PlanEntry) PlanUpdateContent {
 	return PlanUpdateContent{Items: &PlanUpdateContentItems{
 		Entries: entries,
@@ -308,24 +272,7 @@ func NewPlanUpdateContentItems(planId PlanId, entries []PlanEntry) PlanUpdateCon
 	}}
 }
 
-// NewPlanUpdateContentFile constructs a PlanUpdateContent using the 'file' variant.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
-func NewPlanUpdateContentFile(planId PlanId, uri string) PlanUpdateContent {
-	return PlanUpdateContent{File: &PlanUpdateContentFile{
-		PlanId: planId,
-		Type:   "file",
-		Uri:    uri,
-	}}
-}
-
 // NewPlanUpdateContentMarkdown constructs a PlanUpdateContent using the 'markdown' variant.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 func NewPlanUpdateContentMarkdown(planId PlanId, content string) PlanUpdateContent {
 	return PlanUpdateContent{Markdown: &PlanUpdateContentMarkdown{
 		Content: content,
@@ -417,37 +364,21 @@ func NewSetSessionConfigOptionRequestValueId(sessionId SessionId, configId Sessi
 }
 
 // NewStateUpdateRunning constructs a StateUpdate using the 'running' variant.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 func NewStateUpdateRunning() StateUpdate {
 	return StateUpdate{Running: &StateUpdateRunning{State: "running"}}
 }
 
 // NewStateUpdateIdle constructs a StateUpdate using the 'idle' variant.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 func NewStateUpdateIdle() StateUpdate {
 	return StateUpdate{Idle: &StateUpdateIdle{State: "idle"}}
 }
 
 // NewStateUpdateRequiresAction constructs a StateUpdate using the 'requires_action' variant.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 func NewStateUpdateRequiresAction() StateUpdate {
 	return StateUpdate{RequiresAction: &StateUpdateRequiresAction{State: "requires_action"}}
 }
 
 // NewStateUpdateUnknown constructs a StateUpdate using the 'unknown' variant.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 func NewStateUpdateUnknown() StateUpdate {
 	return StateUpdate{Unknown: &StateUpdateUnknown{State: "unknown"}}
 }
@@ -455,10 +386,6 @@ func NewStateUpdateUnknown() StateUpdate {
 // NewStateUpdateOther constructs a StateUpdate using its Other variant.
 // Keys the variant does not declare go in its Extra field, which MarshalJSON writes
 // after the declared ones; a key a declared field writes is not taken from Extra.
-//
-// Deprecated: this declaration comes from the unstable ACP schema; it stays
-// under v1 for compatibility only
-// (0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 func NewStateUpdateOther(state string) StateUpdate {
 	return StateUpdate{Other: &StateUpdateOther{State: state}}
 }

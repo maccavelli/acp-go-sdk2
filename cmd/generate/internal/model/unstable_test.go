@@ -122,7 +122,10 @@ func TestUnstableEntries(t *testing.T) {
 // TestUnstableEntriesOfCommittedSchema pins, on the schema in the repository,
 // what the unstable schema adds to or changes in the stable definitions the
 // merge replaces (0039-MADR-five-adopter-additions-on-schema-1-25-0.md, G2 and
-// G10): ten fields, two properties whose default changes, and six variants.
+// G10): ten fields, two properties whose default changes, and six variants;
+// since 0059-MADR-promote-stable-subagents-and-plan-operations.md, D3 and the
+// owner's second answer to its Q2, eight fields, two properties whose default
+// changes, and one variant.
 func TestUnstableEntriesOfCommittedSchema(t *testing.T) {
 	t.Parallel()
 	in := committedInput(t)
@@ -156,16 +159,14 @@ func TestUnstableEntriesOfCommittedSchema(t *testing.T) {
 		what      string
 		got, want []string
 	}{
-		{"replaced definitions", replaced, []string{"AgentCapabilities", "ClientCapabilities", "InitializeResponse", "McpCapabilities",
-			"McpServer", "PromptResponse", "SessionCapabilities", "SessionUpdate"}},
+		{"replaced definitions", replaced, []string{"AgentCapabilities", "ClientCapabilities", "InitializeResponse",
+			"McpCapabilities", "McpServer", "PromptResponse", "SessionCapabilities"}},
 		{"changed properties", changed, []string{"AgentCapabilities.mcpCapabilities", "InitializeResponse.agentCapabilities"}},
 		{"changed union entries", changedEntries, nil},
 		{"unstable fields", fields, []string{"AgentCapabilities.Nes", "AgentCapabilities.PositionEncoding", "AgentCapabilities.Providers",
-			"ClientCapabilities.Nes", "ClientCapabilities.Plan", "ClientCapabilities.PositionEncodings", "ClientCapabilities.Subagents",
-			"McpCapabilities.Acp", "PromptResponse.Usage", "SessionCapabilities.Fork"}},
-		{"unstable variants", variants, []string{"McpServer.Acp McpServerAcpInline", "SessionUpdate.PlanRemoved SessionUpdatePlanRemoved",
-			"SessionUpdate.PlanUpdate SessionPlanUpdate", "SessionUpdate.SessionMessage SessionUpdateSessionMessage",
-			"SessionUpdate.SessionMessageChunk SessionUpdateSessionMessageChunk", "SessionUpdate.SubagentUpdate SessionSubagentUpdate"}},
+			"ClientCapabilities.Nes", "ClientCapabilities.PositionEncodings", "McpCapabilities.Acp", "PromptResponse.Usage",
+			"SessionCapabilities.Fork"}},
+		{"unstable variants", variants, []string{"McpServer.Acp McpServerAcpInline"}},
 	} {
 		slices.Sort(tt.got)
 		if !slices.Equal(tt.got, tt.want) {

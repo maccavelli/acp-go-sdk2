@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -169,6 +170,25 @@ type Type struct {
 	Enum []EnumValue
 	// Helpers holds the generated constructors of a oneOf union.
 	Helpers []*Helper
+}
+
+// EntryConst returns the string const of entry i of t's anyOf, or of its
+// oneOf when it has no anyOf, and whether there is one: an open enum's value,
+// which package unstable's emitter names when it skips it
+// (0059-MADR-promote-stable-subagents-and-plan-operations.md, D10).
+func (t *Type) EntryConst(i int) (string, bool) {
+	if t == nil || t.def == nil {
+		return "", false
+	}
+	list := t.def.AnyOf
+	if len(list) == 0 {
+		list = t.def.OneOf
+	}
+	if i < 0 || i >= len(list) || list[i] == nil {
+		return "", false
+	}
+	s, ok := list[i].Const.(string)
+	return s, ok
 }
 
 // unionList returns the anyOf or oneOf entries of a KindUnion.
@@ -877,7 +897,11 @@ func buildUnion(schema *load.Schema, n *namer, t *Type, r *rules) error {
 		if v == nil || idx == t.CatchAll {
 			continue
 		}
-		if ev := expandAllOf(schema, v); ev.Not != nil || ev.UnevaluatedProperties != nil {
+		ev := expandAllOf(schema, v)
+		if ev.UnevaluatedProperties == nil && negatesSibling(t, idx, ev.Not) {
+			continue
+		}
+		if ev.Not != nil || ev.UnevaluatedProperties != nil {
 			return fmt.Errorf("%s variant %d: not or unevaluatedProperties on a variant that is not the union's catch-all, which nothing reads",
 				t.Name, idx+1)
 		}
@@ -929,6 +953,36 @@ func buildUnion(schema *load.Schema, n *namer, t *Type, r *rules) error {
 		t.Helpers = append(t.Helpers, h)
 	}
 	return nil
+}
+
+// negatesSibling reports whether not, on variant idx of the union t, excludes
+// exactly another variant's discriminator value, {"properties": {<key>:
+// {"const": X}}, "required": [<key>]}: the decoder routes X to that variant
+// already, so the not adds nothing to check
+// (0059-MADR-promote-stable-subagents-and-plan-operations.md, D4).
+func negatesSibling(t *Type, idx int, not *load.Definition) bool {
+	if not == nil || t.DiscKey == "" || len(not.Properties) != 1 || !slices.Equal(not.Required, []string{t.DiscKey}) {
+		return false
+	}
+	p := not.Properties[t.DiscKey]
+	if p == nil {
+		return false
+	}
+	value, ok := p.Const.(string)
+	if !ok || !reflect.DeepEqual(*p, load.Definition{Const: value}) {
+		return false
+	}
+	bare := *not
+	bare.Properties, bare.Required = nil, nil
+	if !reflect.DeepEqual(bare, load.Definition{}) {
+		return false
+	}
+	for i, vi := range t.Variants {
+		if i != idx && !vi.Skip && vi.DiscValue == value {
+			return true
+		}
+	}
+	return false
 }
 
 // checkOwnKeys refuses a union with properties of its own and a variant that
@@ -1470,11 +1524,16 @@ func (m *Model) resolvePatchFields(r *rules) error {
 			return fmt.Errorf("%s.%s: a patch rule needs an optional property", rule.Definition, rule.Property)
 		case prop.Default != nil:
 			return fmt.Errorf("%s.%s: a patch rule needs a property without a default", rule.Definition, rule.Property)
-		case !prop.XDeserializeDefaultOnError:
-			// The patch decoders read a malformed value as absent, which only
+		case !prop.XDeserializeDefaultOnError && prop.XDeserializeSkipInvalidItems:
+			// patchItems reads a malformed array as absent, which only
 			// x-deserialize-default-on-error allows.
-			return fmt.Errorf("%s.%s: a patch rule needs x-deserialize-default-on-error", rule.Definition, rule.Property)
+			return fmt.Errorf("%s.%s: a patch rule on an array that skips invalid items needs x-deserialize-default-on-error", rule.Definition, rule.Property)
 		}
+		// Without x-deserialize-default-on-error the field decodes strictly,
+		// through Patch's own UnmarshalJSON, so a malformed value fails the
+		// message as the schema asks, where patchOf would read it as absent
+		// (0059-PLAN-promote-stable-subagents-and-plan-operations.md,
+		// deviation 1).
 		m.patchProps[prop] = true
 	}
 	patch := func(fields []*Field) {

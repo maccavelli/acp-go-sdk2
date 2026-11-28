@@ -511,6 +511,1049 @@ func (v *AuthStatusUpdateNotification) validate(how validation) error {
 	return nil
 }
 
+// CursorAnchorUserMessage is the "user_message" variant of the CursorAnchor schema definition.
+//
+// Its Type field holds the "type" discriminator, which the schema fixes at
+// "user_message".
+//
+// The cursor is next to a user message.
+type CursorAnchorUserMessage struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The ID of the anchored message.
+	MessageId acp.MessageId `json:"messageId"`
+	// On which side of the message the cursor is.
+	Position CursorAnchorPosition `json:"position"`
+	Type     string               `json:"type"`
+}
+
+// UnmarshalJSON decodes the "user_message" variant of the CursorAnchor schema definition's JSON into v.
+func (v *CursorAnchorUserMessage) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "CursorAnchorUserMessage")
+	if err != nil {
+		return err
+	}
+	return v.decodeKeys(b, m)
+}
+
+// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
+// does. It may fold the keys of m.
+func (v *CursorAnchorUserMessage) decodeKeys(b []byte, m map[string]json.RawMessage) error {
+	if err := requireKeys(b, m, "CursorAnchorUserMessage", "messageId", "position"); err != nil {
+		return err
+	}
+	type Alias CursorAnchorUserMessage
+	var s struct {
+		Alias
+		Meta json.RawMessage `json:"_meta"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("CursorAnchorUserMessage: %w", err)
+	}
+	a := s.Alias
+	a.Meta = orZero[map[string]any](s.Meta)
+	*v = CursorAnchorUserMessage(a)
+	return nil
+}
+
+// CursorAnchorAgentMessage is the "agent_message" variant of the CursorAnchor schema definition.
+//
+// Its Type field holds the "type" discriminator, which the schema fixes at
+// "agent_message".
+//
+// The cursor is next to an agent message.
+type CursorAnchorAgentMessage struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The ID of the anchored message.
+	MessageId acp.MessageId `json:"messageId"`
+	// On which side of the message the cursor is.
+	Position CursorAnchorPosition `json:"position"`
+	Type     string               `json:"type"`
+}
+
+// UnmarshalJSON decodes the "agent_message" variant of the CursorAnchor schema definition's JSON into v.
+func (v *CursorAnchorAgentMessage) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "CursorAnchorAgentMessage")
+	if err != nil {
+		return err
+	}
+	return v.decodeKeys(b, m)
+}
+
+// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
+// does. It may fold the keys of m.
+func (v *CursorAnchorAgentMessage) decodeKeys(b []byte, m map[string]json.RawMessage) error {
+	if err := requireKeys(b, m, "CursorAnchorAgentMessage", "messageId", "position"); err != nil {
+		return err
+	}
+	type Alias CursorAnchorAgentMessage
+	var s struct {
+		Alias
+		Meta json.RawMessage `json:"_meta"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("CursorAnchorAgentMessage: %w", err)
+	}
+	a := s.Alias
+	a.Meta = orZero[map[string]any](s.Meta)
+	*v = CursorAnchorAgentMessage(a)
+	return nil
+}
+
+// CursorAnchorAgentThought is the "agent_thought" variant of the CursorAnchor schema definition.
+//
+// Its Type field holds the "type" discriminator, which the schema fixes at
+// "agent_thought".
+//
+// The cursor is next to an agent thought.
+type CursorAnchorAgentThought struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The ID of the anchored message.
+	MessageId acp.MessageId `json:"messageId"`
+	// On which side of the message the cursor is.
+	Position CursorAnchorPosition `json:"position"`
+	Type     string               `json:"type"`
+}
+
+// UnmarshalJSON decodes the "agent_thought" variant of the CursorAnchor schema definition's JSON into v.
+func (v *CursorAnchorAgentThought) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "CursorAnchorAgentThought")
+	if err != nil {
+		return err
+	}
+	return v.decodeKeys(b, m)
+}
+
+// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
+// does. It may fold the keys of m.
+func (v *CursorAnchorAgentThought) decodeKeys(b []byte, m map[string]json.RawMessage) error {
+	if err := requireKeys(b, m, "CursorAnchorAgentThought", "messageId", "position"); err != nil {
+		return err
+	}
+	type Alias CursorAnchorAgentThought
+	var s struct {
+		Alias
+		Meta json.RawMessage `json:"_meta"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("CursorAnchorAgentThought: %w", err)
+	}
+	a := s.Alias
+	a.Meta = orZero[map[string]any](s.Meta)
+	*v = CursorAnchorAgentThought(a)
+	return nil
+}
+
+// CursorAnchorSessionMessage is the "session_message" variant of the CursorAnchor schema definition.
+//
+// Its Type field holds the "type" discriminator, which the schema fixes at
+// "session_message".
+//
+// The cursor is next to a session-directed message.
+type CursorAnchorSessionMessage struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The ID of the anchored message.
+	MessageId acp.MessageId `json:"messageId"`
+	// On which side of the message the cursor is.
+	Position CursorAnchorPosition `json:"position"`
+	Type     string               `json:"type"`
+}
+
+// UnmarshalJSON decodes the "session_message" variant of the CursorAnchor schema definition's JSON into v.
+func (v *CursorAnchorSessionMessage) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "CursorAnchorSessionMessage")
+	if err != nil {
+		return err
+	}
+	return v.decodeKeys(b, m)
+}
+
+// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
+// does. It may fold the keys of m.
+func (v *CursorAnchorSessionMessage) decodeKeys(b []byte, m map[string]json.RawMessage) error {
+	if err := requireKeys(b, m, "CursorAnchorSessionMessage", "messageId", "position"); err != nil {
+		return err
+	}
+	type Alias CursorAnchorSessionMessage
+	var s struct {
+		Alias
+		Meta json.RawMessage `json:"_meta"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("CursorAnchorSessionMessage: %w", err)
+	}
+	a := s.Alias
+	a.Meta = orZero[map[string]any](s.Meta)
+	*v = CursorAnchorSessionMessage(a)
+	return nil
+}
+
+// CursorAnchorToolCall is the "tool_call" variant of the CursorAnchor schema definition.
+//
+// Its Type field holds the "type" discriminator, which the schema fixes at
+// "tool_call".
+//
+// The cursor is next to a tool call.
+type CursorAnchorToolCall struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// On which side of the tool call the cursor is.
+	Position CursorAnchorPosition `json:"position"`
+	// The ID of the anchored tool call.
+	ToolCallId acp.ToolCallId `json:"toolCallId"`
+	Type       string         `json:"type"`
+}
+
+// UnmarshalJSON decodes the "tool_call" variant of the CursorAnchor schema definition's JSON into v.
+func (v *CursorAnchorToolCall) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "CursorAnchorToolCall")
+	if err != nil {
+		return err
+	}
+	return v.decodeKeys(b, m)
+}
+
+// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
+// does. It may fold the keys of m.
+func (v *CursorAnchorToolCall) decodeKeys(b []byte, m map[string]json.RawMessage) error {
+	if err := requireKeys(b, m, "CursorAnchorToolCall", "position", "toolCallId"); err != nil {
+		return err
+	}
+	type Alias CursorAnchorToolCall
+	var s struct {
+		Alias
+		Meta json.RawMessage `json:"_meta"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("CursorAnchorToolCall: %w", err)
+	}
+	a := s.Alias
+	a.Meta = orZero[map[string]any](s.Meta)
+	*v = CursorAnchorToolCall(a)
+	return nil
+}
+
+// CursorAnchorCompaction is the "compaction" variant of the CursorAnchor schema definition.
+//
+// Its Type field holds the "type" discriminator, which the schema fixes at
+// "compaction".
+//
+// The cursor is next to a compaction.
+type CursorAnchorCompaction struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The ID of the anchored compaction.
+	CompactionId acp.CompactionId `json:"compactionId"`
+	// On which side of the compaction the cursor is.
+	Position CursorAnchorPosition `json:"position"`
+	Type     string               `json:"type"`
+}
+
+// UnmarshalJSON decodes the "compaction" variant of the CursorAnchor schema definition's JSON into v.
+func (v *CursorAnchorCompaction) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "CursorAnchorCompaction")
+	if err != nil {
+		return err
+	}
+	return v.decodeKeys(b, m)
+}
+
+// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
+// does. It may fold the keys of m.
+func (v *CursorAnchorCompaction) decodeKeys(b []byte, m map[string]json.RawMessage) error {
+	if err := requireKeys(b, m, "CursorAnchorCompaction", "compactionId", "position"); err != nil {
+		return err
+	}
+	type Alias CursorAnchorCompaction
+	var s struct {
+		Alias
+		Meta json.RawMessage `json:"_meta"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("CursorAnchorCompaction: %w", err)
+	}
+	a := s.Alias
+	a.Meta = orZero[map[string]any](s.Meta)
+	*v = CursorAnchorCompaction(a)
+	return nil
+}
+
+// CursorAnchorOther is the Other variant of the CursorAnchor schema definition.
+//
+// Custom or future anchor type.
+//
+// Values beginning with '_' are reserved for implementation-specific
+// extensions. Unknown values that do not begin with '_' are reserved for
+// future ACP variants.
+//
+// A Client that does not recognize the type cannot place the cursor and
+// MUST NOT guess a place for it.
+type CursorAnchorOther struct {
+	// Custom or future anchor type.
+	//
+	// Values beginning with '_' are reserved for implementation-specific
+	// extensions. Unknown values that do not begin with '_' are reserved for
+	// future ACP variants.
+	Type string `json:"type"`
+	// Extra holds the keys of the payload this struct does not declare, as received.
+	// MarshalJSON writes them back.
+	Extra map[string]json.RawMessage `json:"-"`
+}
+
+// MarshalJSON encodes v as the Other variant of the CursorAnchor schema definition's JSON.
+func (v CursorAnchorOther) MarshalJSON() ([]byte, error) {
+	type Alias CursorAnchorOther
+	a := Alias(v)
+	b, err := json.Marshal(a)
+	if err != nil || len(v.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	for k, x := range v.Extra {
+		if _, ok := m[k]; !ok {
+			m[k] = x
+		}
+	}
+	return json.Marshal(m)
+}
+
+// UnmarshalJSON decodes the Other variant of the CursorAnchor schema definition's JSON into v.
+func (v *CursorAnchorOther) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "CursorAnchorOther")
+	if err != nil {
+		return err
+	}
+	return v.decodeKeys(b, m)
+}
+
+// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
+// does. It may fold the keys of m.
+func (v *CursorAnchorOther) decodeKeys(b []byte, m map[string]json.RawMessage) error {
+	foldKeys(b, m, "type")
+	type Alias CursorAnchorOther
+	var a Alias
+	if err := json.Unmarshal(b, &a); err != nil {
+		return fmt.Errorf("CursorAnchorOther: %w", err)
+	}
+	for _, k := range []string{"type"} {
+		delete(m, k)
+	}
+	if len(m) > 0 {
+		a.Extra = m
+	}
+	*v = CursorAnchorOther(a)
+	return nil
+}
+
+// CursorAnchor is the CursorAnchor schema definition.
+//
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Where a session cursor is, relative to an entity the Client holds.
+//
+// The anchor names the entity by its type and ID, and 'position' says on which
+// side of that entity the cursor is. A known 'type' with a malformed payload is
+// an error. It does not fall back to the unknown-type variant.
+//
+// See the [Session Cursors RFD](https://agentclientprotocol.com/rfds/session-cursors).
+type CursorAnchor struct {
+	// The cursor is next to a user message.
+	UserMessage *CursorAnchorUserMessage `json:"-"`
+	// The cursor is next to an agent message.
+	AgentMessage *CursorAnchorAgentMessage `json:"-"`
+	// The cursor is next to an agent thought.
+	AgentThought *CursorAnchorAgentThought `json:"-"`
+	// The cursor is next to a session-directed message.
+	SessionMessage *CursorAnchorSessionMessage `json:"-"`
+	// The cursor is next to a tool call.
+	ToolCall *CursorAnchorToolCall `json:"-"`
+	// The cursor is next to a compaction.
+	Compaction *CursorAnchorCompaction `json:"-"`
+	// Custom or future anchor type.
+	//
+	// Values beginning with '_' are reserved for implementation-specific
+	// extensions. Unknown values that do not begin with '_' are reserved for
+	// future ACP variants.
+	//
+	// A Client that does not recognize the type cannot place the cursor and
+	// MUST NOT guess a place for it.
+	Other *CursorAnchorOther `json:"-"`
+}
+
+// UnmarshalJSON decodes the CursorAnchor schema definition's JSON into u.
+func (u *CursorAnchor) UnmarshalJSON(b []byte) error {
+	if string(b) == "null" {
+		return nil
+	}
+	*u = CursorAnchor{}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return fmt.Errorf("CursorAnchor: %w", err)
+	}
+	foldKeys(b, m, "type", "messageId", "position", "toolCallId", "compactionId")
+	var disc string
+	if v, ok := m["type"]; ok {
+		if err := json.Unmarshal(v, &disc); err != nil {
+			return fmt.Errorf("CursorAnchor: discriminator \"type\": %w", err)
+		}
+	}
+	switch disc {
+	case "user_message":
+		var v CursorAnchorUserMessage
+		if err := v.decodeKeys(b, m); err != nil {
+			return fmt.Errorf("CursorAnchor: type \"user_message\": %w", err)
+		}
+		u.UserMessage = &v
+		return nil
+	case "agent_message":
+		var v CursorAnchorAgentMessage
+		if err := v.decodeKeys(b, m); err != nil {
+			return fmt.Errorf("CursorAnchor: type \"agent_message\": %w", err)
+		}
+		u.AgentMessage = &v
+		return nil
+	case "agent_thought":
+		var v CursorAnchorAgentThought
+		if err := v.decodeKeys(b, m); err != nil {
+			return fmt.Errorf("CursorAnchor: type \"agent_thought\": %w", err)
+		}
+		u.AgentThought = &v
+		return nil
+	case "session_message":
+		var v CursorAnchorSessionMessage
+		if err := v.decodeKeys(b, m); err != nil {
+			return fmt.Errorf("CursorAnchor: type \"session_message\": %w", err)
+		}
+		u.SessionMessage = &v
+		return nil
+	case "tool_call":
+		var v CursorAnchorToolCall
+		if err := v.decodeKeys(b, m); err != nil {
+			return fmt.Errorf("CursorAnchor: type \"tool_call\": %w", err)
+		}
+		u.ToolCall = &v
+		return nil
+	case "compaction":
+		var v CursorAnchorCompaction
+		if err := v.decodeKeys(b, m); err != nil {
+			return fmt.Errorf("CursorAnchor: type \"compaction\": %w", err)
+		}
+		u.Compaction = &v
+		return nil
+	}
+	if raw, ok := m["type"]; ok && string(raw) != "null" {
+		var v CursorAnchorOther
+		if err := json.Unmarshal(b, &v); err != nil {
+			return fmt.Errorf("CursorAnchor: type %q: %w", disc, err)
+		}
+		u.Other = &v
+		return nil
+	}
+	var fit []string
+	{
+		match := true
+		if _, ok := m["messageId"]; !ok {
+			match = false
+		}
+		if _, ok := m["position"]; !ok {
+			match = false
+		}
+		if match {
+			fit = append(fit, "UserMessage")
+		}
+	}
+	{
+		match := true
+		if _, ok := m["messageId"]; !ok {
+			match = false
+		}
+		if _, ok := m["position"]; !ok {
+			match = false
+		}
+		if match {
+			fit = append(fit, "AgentMessage")
+		}
+	}
+	{
+		match := true
+		if _, ok := m["messageId"]; !ok {
+			match = false
+		}
+		if _, ok := m["position"]; !ok {
+			match = false
+		}
+		if match {
+			fit = append(fit, "AgentThought")
+		}
+	}
+	{
+		match := true
+		if _, ok := m["messageId"]; !ok {
+			match = false
+		}
+		if _, ok := m["position"]; !ok {
+			match = false
+		}
+		if match {
+			fit = append(fit, "SessionMessage")
+		}
+	}
+	{
+		match := true
+		if _, ok := m["toolCallId"]; !ok {
+			match = false
+		}
+		if _, ok := m["position"]; !ok {
+			match = false
+		}
+		if match {
+			fit = append(fit, "ToolCall")
+		}
+	}
+	{
+		match := true
+		if _, ok := m["compactionId"]; !ok {
+			match = false
+		}
+		if _, ok := m["position"]; !ok {
+			match = false
+		}
+		if match {
+			fit = append(fit, "Compaction")
+		}
+	}
+	if len(fit) == 1 {
+		switch fit[0] {
+		case "UserMessage":
+			var v CursorAnchorUserMessage
+			if err := v.decodeKeys(b, m); err != nil {
+				return fmt.Errorf("CursorAnchor: variant UserMessage: %w", err)
+			}
+			u.UserMessage = &v
+			return nil
+		case "AgentMessage":
+			var v CursorAnchorAgentMessage
+			if err := v.decodeKeys(b, m); err != nil {
+				return fmt.Errorf("CursorAnchor: variant AgentMessage: %w", err)
+			}
+			u.AgentMessage = &v
+			return nil
+		case "AgentThought":
+			var v CursorAnchorAgentThought
+			if err := v.decodeKeys(b, m); err != nil {
+				return fmt.Errorf("CursorAnchor: variant AgentThought: %w", err)
+			}
+			u.AgentThought = &v
+			return nil
+		case "SessionMessage":
+			var v CursorAnchorSessionMessage
+			if err := v.decodeKeys(b, m); err != nil {
+				return fmt.Errorf("CursorAnchor: variant SessionMessage: %w", err)
+			}
+			u.SessionMessage = &v
+			return nil
+		case "ToolCall":
+			var v CursorAnchorToolCall
+			if err := v.decodeKeys(b, m); err != nil {
+				return fmt.Errorf("CursorAnchor: variant ToolCall: %w", err)
+			}
+			u.ToolCall = &v
+			return nil
+		case "Compaction":
+			var v CursorAnchorCompaction
+			if err := v.decodeKeys(b, m); err != nil {
+				return fmt.Errorf("CursorAnchor: variant Compaction: %w", err)
+			}
+			u.Compaction = &v
+			return nil
+		}
+	}
+	return errors.New("CursorAnchor: missing discriminator \"type\"")
+}
+
+// MarshalJSON encodes u as the CursorAnchor schema definition's JSON.
+func (u CursorAnchor) MarshalJSON() ([]byte, error) {
+	if u.UserMessage != nil {
+		v := *u.UserMessage
+		v.Type = "user_message"
+		return json.Marshal(v)
+	}
+	if u.AgentMessage != nil {
+		v := *u.AgentMessage
+		v.Type = "agent_message"
+		return json.Marshal(v)
+	}
+	if u.AgentThought != nil {
+		v := *u.AgentThought
+		v.Type = "agent_thought"
+		return json.Marshal(v)
+	}
+	if u.SessionMessage != nil {
+		v := *u.SessionMessage
+		v.Type = "session_message"
+		return json.Marshal(v)
+	}
+	if u.ToolCall != nil {
+		v := *u.ToolCall
+		v.Type = "tool_call"
+		return json.Marshal(v)
+	}
+	if u.Compaction != nil {
+		v := *u.Compaction
+		v.Type = "compaction"
+		return json.Marshal(v)
+	}
+	if u.Other != nil {
+		return json.Marshal(*u.Other)
+	}
+	return nil, errors.New("CursorAnchor: no variant set")
+}
+
+// Validate returns an error if u does not satisfy the CursorAnchor schema definition.
+func (u *CursorAnchor) Validate() error {
+	return u.validate(validation{
+		abs:    filepath.IsAbs,
+		closed: true,
+	})
+}
+
+func (u *CursorAnchor) validate(how validation) error {
+	var count int
+	if u.UserMessage != nil {
+		count++
+	}
+	if u.AgentMessage != nil {
+		count++
+	}
+	if u.AgentThought != nil {
+		count++
+	}
+	if u.SessionMessage != nil {
+		count++
+	}
+	if u.ToolCall != nil {
+		count++
+	}
+	if u.Compaction != nil {
+		count++
+	}
+	if u.Other != nil {
+		count++
+	}
+	if count != 1 {
+		return &acp.ValidationError{
+			Type: "CursorAnchor",
+			Rule: acp.RuleOneVariant,
+		}
+	}
+	if u.Other != nil {
+		switch u.Other.Type {
+		case "agent_message", "agent_thought", "compaction", "session_message", "tool_call", "user_message":
+			return &acp.ValidationError{
+				Type:  "CursorAnchor",
+				Field: "type",
+				Value: u.Other.Type,
+				Rule:  acp.RuleExcludedValue,
+			}
+		}
+	}
+	return nil
+}
+
+// CursorAnchorPosition is the CursorAnchorPosition schema definition.
+//
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// On which side of the anchored entity a session cursor is.
+type CursorAnchorPosition string
+
+const (
+	// CursorAnchorPositionBefore is the "before" value.
+	//
+	// The cursor is immediately before the entity. The history before the
+	// cursor does not include the entity.
+	CursorAnchorPositionBefore CursorAnchorPosition = "before"
+	// CursorAnchorPositionAfter is the "after" value.
+	//
+	// The cursor is immediately after the entity. The history before the
+	// cursor includes the entity and nothing that follows it in the timeline.
+	CursorAnchorPositionAfter CursorAnchorPosition = "after"
+)
+
+// CursorCapabilities is the CursorCapabilities schema definition.
+//
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// The methods that currently accept a session cursor.
+//
+// See the [Session Cursors RFD](https://agentclientprotocol.com/rfds/session-cursors).
+type CursorCapabilities struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// Permits the Client to fork the session at this cursor with 'session/fork'.
+	//
+	// Omitted and 'null' are equivalent and mean unsupported. An object (including '{}')
+	// means supported.
+	Fork *CursorForkCapabilities `json:"fork,omitempty"`
+}
+
+// UnmarshalJSON decodes the CursorCapabilities schema definition's JSON into v.
+func (v *CursorCapabilities) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "CursorCapabilities")
+	if err != nil {
+		return err
+	}
+	return v.decodeKeys(b, m)
+}
+
+// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
+// does. It may fold the keys of m.
+func (v *CursorCapabilities) decodeKeys(b []byte, _ map[string]json.RawMessage) error {
+	type Alias CursorCapabilities
+	var s struct {
+		Alias
+		Meta json.RawMessage `json:"_meta"`
+		Fork json.RawMessage `json:"fork"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("CursorCapabilities: %w", err)
+	}
+	a := s.Alias
+	a.Meta = orZero[map[string]any](s.Meta)
+	a.Fork = orZero[*CursorForkCapabilities](s.Fork)
+	*v = CursorCapabilities(a)
+	return nil
+}
+
+// CursorCompactionAnchor is the CursorCompactionAnchor schema definition.
+//
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// A session cursor anchor to a compaction.
+type CursorCompactionAnchor struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The ID of the anchored compaction.
+	CompactionId acp.CompactionId `json:"compactionId"`
+	// On which side of the compaction the cursor is.
+	Position CursorAnchorPosition `json:"position"`
+}
+
+// UnmarshalJSON decodes the CursorCompactionAnchor schema definition's JSON into v.
+func (v *CursorCompactionAnchor) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "CursorCompactionAnchor")
+	if err != nil {
+		return err
+	}
+	return v.decodeKeys(b, m)
+}
+
+// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
+// does. It may fold the keys of m.
+func (v *CursorCompactionAnchor) decodeKeys(b []byte, m map[string]json.RawMessage) error {
+	if err := requireKeys(b, m, "CursorCompactionAnchor", "compactionId", "position"); err != nil {
+		return err
+	}
+	type Alias CursorCompactionAnchor
+	var s struct {
+		Alias
+		Meta json.RawMessage `json:"_meta"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("CursorCompactionAnchor: %w", err)
+	}
+	a := s.Alias
+	a.Meta = orZero[map[string]any](s.Meta)
+	*v = CursorCompactionAnchor(a)
+	return nil
+}
+
+// CursorForkCapabilities is the CursorForkCapabilities schema definition.
+//
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Capability to fork the session at a cursor with 'session/fork'.
+//
+// Supplying '{}' advertises support. An omitted or 'null' 'fork' does not.
+type CursorForkCapabilities struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+// UnmarshalJSON decodes the CursorForkCapabilities schema definition's JSON into v.
+func (v *CursorForkCapabilities) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "CursorForkCapabilities")
+	if err != nil {
+		return err
+	}
+	return v.decodeKeys(b, m)
+}
+
+// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
+// does. It may fold the keys of m.
+func (v *CursorForkCapabilities) decodeKeys(b []byte, _ map[string]json.RawMessage) error {
+	type Alias CursorForkCapabilities
+	var s struct {
+		Alias
+		Meta json.RawMessage `json:"_meta"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("CursorForkCapabilities: %w", err)
+	}
+	a := s.Alias
+	a.Meta = orZero[map[string]any](s.Meta)
+	*v = CursorForkCapabilities(a)
+	return nil
+}
+
+// CursorId is the CursorId schema definition.
+//
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Unique identifier for a session cursor within a session.
+//
+// The Agent generates it, and it is never reused for another position in the
+// session. Clients MUST NOT parse, change, or construct it.
+//
+// See the [Session Cursors RFD](https://agentclientprotocol.com/rfds/session-cursors).
+type CursorId string
+
+// CursorMessageAnchor is the CursorMessageAnchor schema definition.
+//
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// A session cursor anchor to a message. The anchor's 'type' names the kind of message.
+type CursorMessageAnchor struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The ID of the anchored message.
+	MessageId acp.MessageId `json:"messageId"`
+	// On which side of the message the cursor is.
+	Position CursorAnchorPosition `json:"position"`
+}
+
+// UnmarshalJSON decodes the CursorMessageAnchor schema definition's JSON into v.
+func (v *CursorMessageAnchor) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "CursorMessageAnchor")
+	if err != nil {
+		return err
+	}
+	return v.decodeKeys(b, m)
+}
+
+// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
+// does. It may fold the keys of m.
+func (v *CursorMessageAnchor) decodeKeys(b []byte, m map[string]json.RawMessage) error {
+	if err := requireKeys(b, m, "CursorMessageAnchor", "messageId", "position"); err != nil {
+		return err
+	}
+	type Alias CursorMessageAnchor
+	var s struct {
+		Alias
+		Meta json.RawMessage `json:"_meta"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("CursorMessageAnchor: %w", err)
+	}
+	a := s.Alias
+	a.Meta = orZero[map[string]any](s.Meta)
+	*v = CursorMessageAnchor(a)
+	return nil
+}
+
+// CursorToolCallAnchor is the CursorToolCallAnchor schema definition.
+//
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// A session cursor anchor to a tool call.
+type CursorToolCallAnchor struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Omitted and 'null' are equivalent and mean no metadata.
+	// Implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// On which side of the tool call the cursor is.
+	Position CursorAnchorPosition `json:"position"`
+	// The ID of the anchored tool call.
+	ToolCallId acp.ToolCallId `json:"toolCallId"`
+}
+
+// UnmarshalJSON decodes the CursorToolCallAnchor schema definition's JSON into v.
+func (v *CursorToolCallAnchor) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "CursorToolCallAnchor")
+	if err != nil {
+		return err
+	}
+	return v.decodeKeys(b, m)
+}
+
+// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
+// does. It may fold the keys of m.
+func (v *CursorToolCallAnchor) decodeKeys(b []byte, m map[string]json.RawMessage) error {
+	if err := requireKeys(b, m, "CursorToolCallAnchor", "position", "toolCallId"); err != nil {
+		return err
+	}
+	type Alias CursorToolCallAnchor
+	var s struct {
+		Alias
+		Meta json.RawMessage `json:"_meta"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("CursorToolCallAnchor: %w", err)
+	}
+	a := s.Alias
+	a.Meta = orZero[map[string]any](s.Meta)
+	*v = CursorToolCallAnchor(a)
+	return nil
+}
+
+// CursorUpdate is the CursorUpdate schema definition.
+//
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// A session cursor upsert. A cursor names one position in the session's timeline.
+//
+// The first update for a 'cursorId' MUST include 'anchor'. The anchor is fixed
+// after that, and later updates change only 'capabilities'.
+//
+// Agents MUST only send this update when the Client advertised
+// the 'session.cursors' Client capability.
+//
+// 'capabilities' and '_meta' have patch semantics: omission leaves the stored
+// value unchanged, 'null' clears it, and a concrete value replaces it.
+//
+// See the [Session Cursors RFD](https://agentclientprotocol.com/rfds/session-cursors).
+type CursorUpdate struct {
+	// Extensible metadata patch for this cursor.
+	Meta map[string]any `json:"_meta,omitempty"`
+	// Where the cursor is, relative to an entity the Client holds.
+	//
+	// Required on the first update for a cursor. The Agent MUST NOT change it afterwards.
+	// A later update can omit it or repeat the same anchor. Omitted and 'null' are
+	// equivalent and leave the stored anchor unchanged.
+	Anchor *CursorAnchor `json:"anchor,omitempty"`
+	// The methods that currently accept this cursor.
+	//
+	// Omission leaves the capabilities unchanged, 'null' clears them, and an object replaces
+	// the whole previous value. A new cursor starts with none.
+	Capabilities *CursorCapabilities `json:"capabilities,omitempty"`
+	// The Agent-owned ID of this cursor, unique within the session.
+	CursorId CursorId `json:"cursorId"`
+}
+
+// UnmarshalJSON decodes the CursorUpdate schema definition's JSON into v.
+func (v *CursorUpdate) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "CursorUpdate")
+	if err != nil {
+		return err
+	}
+	return v.decodeKeys(b, m)
+}
+
+// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
+// does. It may fold the keys of m.
+func (v *CursorUpdate) decodeKeys(b []byte, m map[string]json.RawMessage) error {
+	if err := requireKeys(b, m, "CursorUpdate", "cursorId"); err != nil {
+		return err
+	}
+	type Alias CursorUpdate
+	var s struct {
+		Alias
+		Meta         json.RawMessage `json:"_meta"`
+		Capabilities json.RawMessage `json:"capabilities"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("CursorUpdate: %w", err)
+	}
+	a := s.Alias
+	a.Meta = orZero[map[string]any](s.Meta)
+	a.Capabilities = orZero[*CursorCapabilities](s.Capabilities)
+	*v = CursorUpdate(a)
+	return nil
+}
+
+// Validate returns an error if v does not satisfy the CursorUpdate schema definition.
+func (v *CursorUpdate) Validate() error {
+	return v.validate(validation{
+		abs:    filepath.IsAbs,
+		closed: true,
+	})
+}
+
+func (v *CursorUpdate) validate(how validation) error {
+	if v.Anchor != nil {
+		if err := v.Anchor.validate(how); err != nil {
+			return fmt.Errorf("CursorUpdate: anchor: %w", err)
+		}
+	}
+	return nil
+}
+
 // InitialSessionConfigOptionBoolean is the "boolean" variant of the InitialSessionConfigOption schema definition.
 //
 // Its Type field holds the "type" discriminator, which the schema fixes at
@@ -735,6 +1778,395 @@ func (u *InitialSessionConfigOption) validate(how validation) error {
 	return nil
 }
 
+// PromptSuggestion is the PromptSuggestion schema definition.
+//
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// A prompt the Agent predicts the user will send next.
+type PromptSuggestion struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The content of the suggested prompt.
+	//
+	// Required and non-null. Must contain at least one content block. This is
+	// the same type as the 'prompt' field of 'session/prompt', and the Client
+	// can send it in that field unchanged.
+	//
+	// Agents MUST only use 'text' and 'resource_link' content blocks, and
+	// other content block types that both the Agent's prompt capabilities
+	// and the Client's 'session.promptSuggestions' capability advertise.
+	// Agents MUST NOT send a prompt whose only content is empty or
+	// whitespace-only text.
+	Prompt []acp.ContentBlock `json:"prompt"`
+}
+
+// MarshalJSON encodes v as the PromptSuggestion schema definition's JSON.
+func (v PromptSuggestion) MarshalJSON() ([]byte, error) {
+	type Alias PromptSuggestion
+	a := Alias(v)
+	if a.Prompt == nil {
+		a.Prompt = []acp.ContentBlock{}
+	}
+	return json.Marshal(a)
+}
+
+// UnmarshalJSON decodes the PromptSuggestion schema definition's JSON into v.
+func (v *PromptSuggestion) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "PromptSuggestion")
+	if err != nil {
+		return err
+	}
+	return v.decodeKeys(b, m)
+}
+
+// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
+// does. It may fold the keys of m.
+func (v *PromptSuggestion) decodeKeys(b []byte, m map[string]json.RawMessage) error {
+	if err := requireKeys(b, m, "PromptSuggestion", "prompt"); err != nil {
+		return err
+	}
+	type Alias PromptSuggestion
+	var s struct {
+		Alias
+		Meta json.RawMessage `json:"_meta"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("PromptSuggestion: %w", err)
+	}
+	a := s.Alias
+	a.Meta = orZero[map[string]any](s.Meta)
+	*v = PromptSuggestion(a)
+	return nil
+}
+
+// Validate returns an error if v does not satisfy the PromptSuggestion schema definition.
+func (v *PromptSuggestion) Validate() error {
+	return v.validate(validation{
+		abs:    filepath.IsAbs,
+		closed: true,
+	})
+}
+
+func (v *PromptSuggestion) validate(how validation) error {
+	if len(v.Prompt) == 0 {
+		return &acp.ValidationError{
+			Type:  "PromptSuggestion",
+			Field: "prompt",
+			Rule:  acp.RuleMinItems,
+		}
+	}
+	for i := range v.Prompt {
+		if err := v.Prompt[i].Validate(); err != nil {
+			return fmt.Errorf("PromptSuggestion: prompt[%d]: %w", i, err)
+		}
+	}
+	return nil
+}
+
+// PromptSuggestionsAudioCapabilities is the PromptSuggestionsAudioCapabilities schema definition.
+//
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Capabilities for audio content in prompt suggestions.
+//
+// Supplying '{}' means the client can offer suggestions that include audio.
+type PromptSuggestionsAudioCapabilities struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+// UnmarshalJSON decodes the PromptSuggestionsAudioCapabilities schema definition's JSON into v.
+func (v *PromptSuggestionsAudioCapabilities) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "PromptSuggestionsAudioCapabilities")
+	if err != nil {
+		return err
+	}
+	return v.decodeKeys(b, m)
+}
+
+// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
+// does. It may fold the keys of m.
+func (v *PromptSuggestionsAudioCapabilities) decodeKeys(b []byte, _ map[string]json.RawMessage) error {
+	type Alias PromptSuggestionsAudioCapabilities
+	var s struct {
+		Alias
+		Meta json.RawMessage `json:"_meta"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("PromptSuggestionsAudioCapabilities: %w", err)
+	}
+	a := s.Alias
+	a.Meta = orZero[map[string]any](s.Meta)
+	*v = PromptSuggestionsAudioCapabilities(a)
+	return nil
+}
+
+// PromptSuggestionsCapabilities is the PromptSuggestionsCapabilities schema definition.
+//
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Client support for 'prompt_suggestions_update' session updates.
+//
+// Supplying '{}' means the client can offer prompt suggestions made of 'text'
+// and 'resource_link' content blocks. The client opts in to other content
+// block types with the fields below. They have the same names as the agent's
+// prompt capabilities.
+type PromptSuggestionsCapabilities struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// Whether prompt suggestions may include 'audio' content blocks.
+	//
+	// Optional. Omitted or 'null' both mean the client does not advertise support.
+	// Supplying '{}' means the client can offer suggestions that include audio.
+	Audio *PromptSuggestionsAudioCapabilities `json:"audio,omitempty"`
+	// Whether prompt suggestions may include 'resource' content blocks.
+	//
+	// Optional. Omitted or 'null' both mean the client does not advertise support.
+	// Supplying '{}' means the client can offer suggestions that include
+	// embedded resources.
+	EmbeddedContext *PromptSuggestionsEmbeddedContextCapabilities `json:"embeddedContext,omitempty"`
+	// Whether prompt suggestions may include 'image' content blocks.
+	//
+	// Optional. Omitted or 'null' both mean the client does not advertise support.
+	// Supplying '{}' means the client can offer suggestions that include images.
+	Image *PromptSuggestionsImageCapabilities `json:"image,omitempty"`
+}
+
+// UnmarshalJSON decodes the PromptSuggestionsCapabilities schema definition's JSON into v.
+func (v *PromptSuggestionsCapabilities) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "PromptSuggestionsCapabilities")
+	if err != nil {
+		return err
+	}
+	return v.decodeKeys(b, m)
+}
+
+// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
+// does. It may fold the keys of m.
+func (v *PromptSuggestionsCapabilities) decodeKeys(b []byte, _ map[string]json.RawMessage) error {
+	type Alias PromptSuggestionsCapabilities
+	var s struct {
+		Alias
+		Meta            json.RawMessage `json:"_meta"`
+		Audio           json.RawMessage `json:"audio"`
+		EmbeddedContext json.RawMessage `json:"embeddedContext"`
+		Image           json.RawMessage `json:"image"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("PromptSuggestionsCapabilities: %w", err)
+	}
+	a := s.Alias
+	a.Meta = orZero[map[string]any](s.Meta)
+	a.Audio = orZero[*PromptSuggestionsAudioCapabilities](s.Audio)
+	a.EmbeddedContext = orZero[*PromptSuggestionsEmbeddedContextCapabilities](s.EmbeddedContext)
+	a.Image = orZero[*PromptSuggestionsImageCapabilities](s.Image)
+	*v = PromptSuggestionsCapabilities(a)
+	return nil
+}
+
+// PromptSuggestionsEmbeddedContextCapabilities is the PromptSuggestionsEmbeddedContextCapabilities schema definition.
+//
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Capabilities for embedded resources in prompt suggestions.
+//
+// Supplying '{}' means the client can offer suggestions that include
+// 'resource' content blocks.
+type PromptSuggestionsEmbeddedContextCapabilities struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+// UnmarshalJSON decodes the PromptSuggestionsEmbeddedContextCapabilities schema definition's JSON into v.
+func (v *PromptSuggestionsEmbeddedContextCapabilities) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "PromptSuggestionsEmbeddedContextCapabilities")
+	if err != nil {
+		return err
+	}
+	return v.decodeKeys(b, m)
+}
+
+// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
+// does. It may fold the keys of m.
+func (v *PromptSuggestionsEmbeddedContextCapabilities) decodeKeys(b []byte, _ map[string]json.RawMessage) error {
+	type Alias PromptSuggestionsEmbeddedContextCapabilities
+	var s struct {
+		Alias
+		Meta json.RawMessage `json:"_meta"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("PromptSuggestionsEmbeddedContextCapabilities: %w", err)
+	}
+	a := s.Alias
+	a.Meta = orZero[map[string]any](s.Meta)
+	*v = PromptSuggestionsEmbeddedContextCapabilities(a)
+	return nil
+}
+
+// PromptSuggestionsImageCapabilities is the PromptSuggestionsImageCapabilities schema definition.
+//
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Capabilities for image content in prompt suggestions.
+//
+// Supplying '{}' means the client can offer suggestions that include images.
+type PromptSuggestionsImageCapabilities struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+}
+
+// UnmarshalJSON decodes the PromptSuggestionsImageCapabilities schema definition's JSON into v.
+func (v *PromptSuggestionsImageCapabilities) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "PromptSuggestionsImageCapabilities")
+	if err != nil {
+		return err
+	}
+	return v.decodeKeys(b, m)
+}
+
+// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
+// does. It may fold the keys of m.
+func (v *PromptSuggestionsImageCapabilities) decodeKeys(b []byte, _ map[string]json.RawMessage) error {
+	type Alias PromptSuggestionsImageCapabilities
+	var s struct {
+		Alias
+		Meta json.RawMessage `json:"_meta"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("PromptSuggestionsImageCapabilities: %w", err)
+	}
+	a := s.Alias
+	a.Meta = orZero[map[string]any](s.Meta)
+	*v = PromptSuggestionsImageCapabilities(a)
+	return nil
+}
+
+// PromptSuggestionsUpdate is the PromptSuggestionsUpdate schema definition.
+//
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Replaces the session's current list of prompt suggestions.
+//
+// A prompt suggestion is a prompt the Agent predicts the user will send next.
+// The Client offers suggestions where the user writes the next prompt. The
+// list in the most recent update is the current list until the Agent sends
+// another update. A session starts with an empty list.
+//
+// Suggestions are not part of session history. Agents SHOULD NOT include
+// this update when they replay a session.
+//
+// Agents MUST only send this update when the Client advertised
+// the 'session.promptSuggestions' Client capability.
+type PromptSuggestionsUpdate struct {
+	// The _meta property is reserved by ACP to allow clients and agents to attach additional
+	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
+	// these keys.
+	//
+	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The suggestions the Client can offer, ordered most likely first.
+	//
+	// Required and non-null. An empty list withdraws the suggestions the
+	// Client is offering.
+	Suggestions []PromptSuggestion `json:"suggestions"`
+}
+
+// MarshalJSON encodes v as the PromptSuggestionsUpdate schema definition's JSON.
+func (v PromptSuggestionsUpdate) MarshalJSON() ([]byte, error) {
+	type Alias PromptSuggestionsUpdate
+	a := Alias(v)
+	if a.Suggestions == nil {
+		a.Suggestions = []PromptSuggestion{}
+	}
+	return json.Marshal(a)
+}
+
+// UnmarshalJSON decodes the PromptSuggestionsUpdate schema definition's JSON into v.
+func (v *PromptSuggestionsUpdate) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "PromptSuggestionsUpdate")
+	if err != nil {
+		return err
+	}
+	return v.decodeKeys(b, m)
+}
+
+// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
+// does. It may fold the keys of m.
+func (v *PromptSuggestionsUpdate) decodeKeys(b []byte, m map[string]json.RawMessage) error {
+	if err := requireKeys(b, m, "PromptSuggestionsUpdate", "suggestions"); err != nil {
+		return err
+	}
+	type Alias PromptSuggestionsUpdate
+	var s struct {
+		Alias
+		Meta        json.RawMessage `json:"_meta"`
+		Suggestions json.RawMessage `json:"suggestions"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("PromptSuggestionsUpdate: %w", err)
+	}
+	a := s.Alias
+	a.Meta = orZero[map[string]any](s.Meta)
+	{
+		items, err := skipInvalid[PromptSuggestion](s.Suggestions)
+		if err != nil {
+			return fmt.Errorf("PromptSuggestionsUpdate: %q: %w", "suggestions", err)
+		}
+		a.Suggestions = items
+	}
+	*v = PromptSuggestionsUpdate(a)
+	return nil
+}
+
+// Validate returns an error if v does not satisfy the PromptSuggestionsUpdate schema definition.
+func (v *PromptSuggestionsUpdate) Validate() error {
+	return v.validate(validation{
+		abs:    filepath.IsAbs,
+		closed: true,
+	})
+}
+
+func (v *PromptSuggestionsUpdate) validate(how validation) error {
+	for i := range v.Suggestions {
+		if err := v.Suggestions[i].validate(how); err != nil {
+			return fmt.Errorf("PromptSuggestionsUpdate: suggestions[%d]: %w", i, err)
+		}
+	}
+	return nil
+}
+
 // SessionArchiveCapabilities is the SessionArchiveCapabilities schema definition.
 //
 // **UNSTABLE**
@@ -807,6 +2239,17 @@ const (
 	SessionArchiveFilterOnly SessionArchiveFilter = "only"
 )
 
+// SessionCursorsCapabilities is the SessionCursorsCapabilities schema definition.
+//
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// Client support for 'cursor_update' session updates.
+//
+// See the [Session Cursors RFD](https://agentclientprotocol.com/rfds/session-cursors).
+type SessionCursorsCapabilities struct{}
+
 // SessionOptionsCapabilities is the SessionOptionsCapabilities schema definition.
 //
 // **UNSTABLE**
@@ -865,7 +2308,8 @@ func (v *SessionOptionsCapabilities) decodeKeys(b []byte, _ map[string]json.RawM
 //
 // 'session/options' MUST NOT create or resume a session, send 'session/update'
 // notifications, add an entry to 'session/list', or change an existing session. Agents
-// SHOULD NOT connect to MCP servers to answer it.
+// SHOULD NOT connect to MCP servers to answer it. Agents MAY start their runtime to resolve
+// the options. The rules above still hold for it.
 type SessionOptionsRequest struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
@@ -873,7 +2317,7 @@ type SessionOptionsRequest struct {
 	//
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
 	Meta map[string]any `json:"_meta,omitempty"`
-	// Additional workspace roots to resolve options for. Each path must be absolute.
+	// Additional workspace roots to resolve options for. Each path MUST be absolute.
 	//
 	// Optional. Omitted and 'null' are equivalent to an empty list.
 	AdditionalDirectories []string `json:"additionalDirectories,omitempty"`
@@ -1008,59 +2452,6 @@ func (v *SessionOptionsResponse) validate(how validation) error {
 			return fmt.Errorf("SessionOptionsResponse: configOptions[%d]: %w", i, err)
 		}
 	}
-	return nil
-}
-
-// SessionReference is the SessionReference schema definition.
-//
-// **UNSTABLE**
-//
-// This capability is not part of the spec yet, and may be removed or changed at any point.
-//
-// A display-only reference to another session that this tool call operates on,
-// such as a subagent it created, delegated to, or is waiting on.
-//
-// The referenced session must already be known to the Client through ordinary
-// session setup or a 'subagent_update' announcement. The reference does not
-// establish ownership, grant any Client-initiated controls, or report that the
-// referenced session received or finished any work.
-type SessionReference struct {
-	// The _meta property is reserved by ACP to allow clients and agents to attach additional
-	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
-	// these keys.
-	//
-	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
-	Meta map[string]any `json:"_meta,omitempty"`
-	// The referenced session.
-	SessionId acp.SessionId `json:"sessionId"`
-}
-
-// UnmarshalJSON decodes the SessionReference schema definition's JSON into v.
-func (v *SessionReference) UnmarshalJSON(b []byte) error {
-	m, err := objectKeys(b, "SessionReference")
-	if err != nil {
-		return err
-	}
-	return v.decodeKeys(b, m)
-}
-
-// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
-// does. It may fold the keys of m.
-func (v *SessionReference) decodeKeys(b []byte, m map[string]json.RawMessage) error {
-	if err := requireKeys(b, m, "SessionReference", "sessionId"); err != nil {
-		return err
-	}
-	type Alias SessionReference
-	var s struct {
-		Alias
-		Meta json.RawMessage `json:"_meta"`
-	}
-	if err := json.Unmarshal(b, &s); err != nil {
-		return fmt.Errorf("SessionReference: %w", err)
-	}
-	a := s.Alias
-	a.Meta = orZero[map[string]any](s.Meta)
-	*v = SessionReference(a)
 	return nil
 }
 
@@ -1566,6 +2957,67 @@ func (v *UnarchiveSessionResponse) validate(how validation) error {
 	return nil
 }
 
+// NewCursorAnchorUserMessage constructs a CursorAnchor using the 'user_message' variant.
+func NewCursorAnchorUserMessage(messageId acp.MessageId, position CursorAnchorPosition) CursorAnchor {
+	return CursorAnchor{UserMessage: &CursorAnchorUserMessage{
+		MessageId: messageId,
+		Position:  position,
+		Type:      "user_message",
+	}}
+}
+
+// NewCursorAnchorAgentMessage constructs a CursorAnchor using the 'agent_message' variant.
+func NewCursorAnchorAgentMessage(messageId acp.MessageId, position CursorAnchorPosition) CursorAnchor {
+	return CursorAnchor{AgentMessage: &CursorAnchorAgentMessage{
+		MessageId: messageId,
+		Position:  position,
+		Type:      "agent_message",
+	}}
+}
+
+// NewCursorAnchorAgentThought constructs a CursorAnchor using the 'agent_thought' variant.
+func NewCursorAnchorAgentThought(messageId acp.MessageId, position CursorAnchorPosition) CursorAnchor {
+	return CursorAnchor{AgentThought: &CursorAnchorAgentThought{
+		MessageId: messageId,
+		Position:  position,
+		Type:      "agent_thought",
+	}}
+}
+
+// NewCursorAnchorSessionMessage constructs a CursorAnchor using the 'session_message' variant.
+func NewCursorAnchorSessionMessage(messageId acp.MessageId, position CursorAnchorPosition) CursorAnchor {
+	return CursorAnchor{SessionMessage: &CursorAnchorSessionMessage{
+		MessageId: messageId,
+		Position:  position,
+		Type:      "session_message",
+	}}
+}
+
+// NewCursorAnchorToolCall constructs a CursorAnchor using the 'tool_call' variant.
+func NewCursorAnchorToolCall(toolCallId acp.ToolCallId, position CursorAnchorPosition) CursorAnchor {
+	return CursorAnchor{ToolCall: &CursorAnchorToolCall{
+		Position:   position,
+		ToolCallId: toolCallId,
+		Type:       "tool_call",
+	}}
+}
+
+// NewCursorAnchorCompaction constructs a CursorAnchor using the 'compaction' variant.
+func NewCursorAnchorCompaction(compactionId acp.CompactionId, position CursorAnchorPosition) CursorAnchor {
+	return CursorAnchor{Compaction: &CursorAnchorCompaction{
+		CompactionId: compactionId,
+		Position:     position,
+		Type:         "compaction",
+	}}
+}
+
+// NewCursorAnchorOther constructs a CursorAnchor using its Other variant.
+// Keys the variant does not declare go in its Extra field, which MarshalJSON writes
+// after the declared ones; a key a declared field writes is not taken from Extra.
+func NewCursorAnchorOther(typeValue string) CursorAnchor {
+	return CursorAnchor{Other: &CursorAnchorOther{Type: typeValue}}
+}
+
 // NewInitialSessionConfigOptionBoolean constructs a InitialSessionConfigOption using the 'boolean' variant.
 func NewInitialSessionConfigOptionBoolean(configId acp.SessionConfigId, value bool) InitialSessionConfigOption {
 	return InitialSessionConfigOption{Boolean: &InitialSessionConfigOptionBoolean{
@@ -1583,31 +3035,47 @@ func NewInitialSessionConfigOptionValueId(configId acp.SessionConfigId, value ac
 	}}
 }
 
-// ToolCallContentSession is the "session" variant of the ToolCallContent schema definition.
+// SessionPromptSuggestionsUpdate is the "prompt_suggestions_update" variant of the SessionUpdate schema definition.
 //
-// Its Type field holds the "type" discriminator, which the schema fixes at
-// "session".
+// Its SessionUpdate field holds the "sessionUpdate" discriminator, which the
+// schema fixes at "prompt_suggestions_update".
 //
 // **UNSTABLE**
 //
 // This capability is not part of the spec yet, and may be removed or changed at any point.
 //
-// A display-only reference to another session, such as a subagent.
-type ToolCallContentSession struct {
+// Replaces the session's current list of prompt suggestions.
+//
+// Agents MUST only send this update when the Client advertised
+// the 'session.promptSuggestions' Client capability.
+type SessionPromptSuggestionsUpdate struct {
 	// The _meta property is reserved by ACP to allow clients and agents to attach additional
 	// metadata to their interactions. Implementations MUST NOT make assumptions about values at
 	// these keys.
 	//
 	// See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/draft/extensibility)
-	Meta map[string]any `json:"_meta,omitempty"`
-	// The referenced session.
-	SessionId acp.SessionId `json:"sessionId"`
-	Type      string        `json:"type"`
+	Meta          map[string]any `json:"_meta,omitempty"`
+	SessionUpdate string         `json:"sessionUpdate"`
+	// The suggestions the Client can offer, ordered most likely first.
+	//
+	// Required and non-null. An empty list withdraws the suggestions the
+	// Client is offering.
+	Suggestions []PromptSuggestion `json:"suggestions"`
 }
 
-// UnmarshalJSON decodes the "session" variant of the ToolCallContent schema definition's JSON into v.
-func (v *ToolCallContentSession) UnmarshalJSON(b []byte) error {
-	m, err := objectKeys(b, "ToolCallContentSession")
+// MarshalJSON encodes v as the "prompt_suggestions_update" variant of the SessionUpdate schema definition's JSON.
+func (v SessionPromptSuggestionsUpdate) MarshalJSON() ([]byte, error) {
+	type Alias SessionPromptSuggestionsUpdate
+	a := Alias(v)
+	if a.Suggestions == nil {
+		a.Suggestions = []PromptSuggestion{}
+	}
+	return json.Marshal(a)
+}
+
+// UnmarshalJSON decodes the "prompt_suggestions_update" variant of the SessionUpdate schema definition's JSON into v.
+func (v *SessionPromptSuggestionsUpdate) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "SessionPromptSuggestionsUpdate")
 	if err != nil {
 		return err
 	}
@@ -1616,40 +3084,165 @@ func (v *ToolCallContentSession) UnmarshalJSON(b []byte) error {
 
 // decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
 // does. It may fold the keys of m.
-func (v *ToolCallContentSession) decodeKeys(b []byte, m map[string]json.RawMessage) error {
-	if err := requireKeys(b, m, "ToolCallContentSession", "sessionId"); err != nil {
+func (v *SessionPromptSuggestionsUpdate) decodeKeys(b []byte, m map[string]json.RawMessage) error {
+	if err := requireKeys(b, m, "SessionPromptSuggestionsUpdate", "suggestions"); err != nil {
 		return err
 	}
-	type Alias ToolCallContentSession
+	type Alias SessionPromptSuggestionsUpdate
 	var s struct {
 		Alias
-		Meta json.RawMessage `json:"_meta"`
+		Meta        json.RawMessage `json:"_meta"`
+		Suggestions json.RawMessage `json:"suggestions"`
 	}
 	if err := json.Unmarshal(b, &s); err != nil {
-		return fmt.Errorf("ToolCallContentSession: %w", err)
+		return fmt.Errorf("SessionPromptSuggestionsUpdate: %w", err)
 	}
 	a := s.Alias
 	a.Meta = orZero[map[string]any](s.Meta)
-	*v = ToolCallContentSession(a)
+	{
+		items, err := skipInvalid[PromptSuggestion](s.Suggestions)
+		if err != nil {
+			return fmt.Errorf("SessionPromptSuggestionsUpdate: %q: %w", "suggestions", err)
+		}
+		a.Suggestions = items
+	}
+	*v = SessionPromptSuggestionsUpdate(a)
 	return nil
 }
 
-// DecodeToolCallContentSession decodes raw, the payload of the "session" variant of acp's ToolCallContent,
+// Validate returns an error if v does not satisfy the "prompt_suggestions_update" variant of the SessionUpdate schema definition.
+func (v *SessionPromptSuggestionsUpdate) Validate() error {
+	return v.validate(validation{
+		abs:    filepath.IsAbs,
+		closed: true,
+	})
+}
+
+func (v *SessionPromptSuggestionsUpdate) validate(how validation) error {
+	for i := range v.Suggestions {
+		if err := v.Suggestions[i].validate(how); err != nil {
+			return fmt.Errorf("SessionPromptSuggestionsUpdate: suggestions[%d]: %w", i, err)
+		}
+	}
+	return nil
+}
+
+// DecodeSessionUpdatePromptSuggestionsUpdate decodes raw, the payload of the "prompt_suggestions_update" variant of acp's SessionUpdate,
 // which acp does not declare, into its type. For a discriminated union, raw is
 // its Unknown (0039-MADR-five-adopter-additions-on-schema-1-25-0.md, question 5).
-func DecodeToolCallContentSession(raw json.RawMessage) (ToolCallContentSession, error) {
-	var v ToolCallContentSession
+func DecodeSessionUpdatePromptSuggestionsUpdate(raw json.RawMessage) (SessionPromptSuggestionsUpdate, error) {
+	var v SessionPromptSuggestionsUpdate
 	var tag struct {
-		Value string `json:"type"`
+		Value string `json:"sessionUpdate"`
 	}
 	if err := json.Unmarshal(raw, &tag); err != nil {
-		return v, fmt.Errorf("ToolCallContent variant Session: %w", err)
+		return v, fmt.Errorf("SessionUpdate variant PromptSuggestionsUpdate: %w", err)
 	}
-	if tag.Value != "session" {
-		return v, fmt.Errorf("ToolCallContent variant Session: type is %q, not \"session\"", tag.Value)
+	if tag.Value != "prompt_suggestions_update" {
+		return v, fmt.Errorf("SessionUpdate variant PromptSuggestionsUpdate: sessionUpdate is %q, not \"prompt_suggestions_update\"", tag.Value)
 	}
 	if err := json.Unmarshal(raw, &v); err != nil {
-		return v, fmt.Errorf("ToolCallContent variant Session: %w", err)
+		return v, fmt.Errorf("SessionUpdate variant PromptSuggestionsUpdate: %w", err)
+	}
+	return v, nil
+}
+
+// SessionCursorUpdate is the "cursor_update" variant of the SessionUpdate schema definition.
+//
+// Its SessionUpdate field holds the "sessionUpdate" discriminator, which the
+// schema fixes at "cursor_update".
+//
+// **UNSTABLE**
+//
+// This capability is not part of the spec yet, and may be removed or changed at any point.
+//
+// A session cursor has been announced or its capabilities have changed.
+//
+// Agents MUST only send this update when the Client advertised
+// the 'session.cursors' Client capability.
+type SessionCursorUpdate struct {
+	// Extensible metadata patch for this cursor.
+	Meta map[string]any `json:"_meta,omitempty"`
+	// Where the cursor is, relative to an entity the Client holds.
+	//
+	// Required on the first update for a cursor. The Agent MUST NOT change it afterwards.
+	// A later update can omit it or repeat the same anchor. Omitted and 'null' are
+	// equivalent and leave the stored anchor unchanged.
+	Anchor *CursorAnchor `json:"anchor,omitempty"`
+	// The methods that currently accept this cursor.
+	//
+	// Omission leaves the capabilities unchanged, 'null' clears them, and an object replaces
+	// the whole previous value. A new cursor starts with none.
+	Capabilities *CursorCapabilities `json:"capabilities,omitempty"`
+	// The Agent-owned ID of this cursor, unique within the session.
+	CursorId      CursorId `json:"cursorId"`
+	SessionUpdate string   `json:"sessionUpdate"`
+}
+
+// UnmarshalJSON decodes the "cursor_update" variant of the SessionUpdate schema definition's JSON into v.
+func (v *SessionCursorUpdate) UnmarshalJSON(b []byte) error {
+	m, err := objectKeys(b, "SessionCursorUpdate")
+	if err != nil {
+		return err
+	}
+	return v.decodeKeys(b, m)
+}
+
+// decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
+// does. It may fold the keys of m.
+func (v *SessionCursorUpdate) decodeKeys(b []byte, m map[string]json.RawMessage) error {
+	if err := requireKeys(b, m, "SessionCursorUpdate", "cursorId"); err != nil {
+		return err
+	}
+	type Alias SessionCursorUpdate
+	var s struct {
+		Alias
+		Meta         json.RawMessage `json:"_meta"`
+		Capabilities json.RawMessage `json:"capabilities"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("SessionCursorUpdate: %w", err)
+	}
+	a := s.Alias
+	a.Meta = orZero[map[string]any](s.Meta)
+	a.Capabilities = orZero[*CursorCapabilities](s.Capabilities)
+	*v = SessionCursorUpdate(a)
+	return nil
+}
+
+// Validate returns an error if v does not satisfy the "cursor_update" variant of the SessionUpdate schema definition.
+func (v *SessionCursorUpdate) Validate() error {
+	return v.validate(validation{
+		abs:    filepath.IsAbs,
+		closed: true,
+	})
+}
+
+func (v *SessionCursorUpdate) validate(how validation) error {
+	if v.Anchor != nil {
+		if err := v.Anchor.validate(how); err != nil {
+			return fmt.Errorf("SessionCursorUpdate: anchor: %w", err)
+		}
+	}
+	return nil
+}
+
+// DecodeSessionUpdateCursorUpdate decodes raw, the payload of the "cursor_update" variant of acp's SessionUpdate,
+// which acp does not declare, into its type. For a discriminated union, raw is
+// its Unknown (0039-MADR-five-adopter-additions-on-schema-1-25-0.md, question 5).
+func DecodeSessionUpdateCursorUpdate(raw json.RawMessage) (SessionCursorUpdate, error) {
+	var v SessionCursorUpdate
+	var tag struct {
+		Value string `json:"sessionUpdate"`
+	}
+	if err := json.Unmarshal(raw, &tag); err != nil {
+		return v, fmt.Errorf("SessionUpdate variant CursorUpdate: %w", err)
+	}
+	if tag.Value != "cursor_update" {
+		return v, fmt.Errorf("SessionUpdate variant CursorUpdate: sessionUpdate is %q, not \"cursor_update\"", tag.Value)
+	}
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return v, fmt.Errorf("SessionUpdate variant CursorUpdate: %w", err)
 	}
 	return v, nil
 }

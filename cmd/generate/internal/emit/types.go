@@ -431,7 +431,10 @@ func emitObjectCodec(f *goFile, name, place string, fields []*model.Field, membe
 		if fld.Default != nil {
 			defaults = append(defaults, fld)
 		}
-		if fld.Facts.DefaultOnError || fld.Facts.SkipInvalidItems || fld.Patch {
+		// A patch field without x-deserialize-default-on-error decodes
+		// strictly, through Patch's UnmarshalJSON
+		// (0059-PLAN-promote-stable-subagents-and-plan-operations.md, deviation 1).
+		if fld.Facts.DefaultOnError || fld.Facts.SkipInvalidItems {
 			lenient = append(lenient, fld)
 		}
 		if fld.Fill {
@@ -1516,16 +1519,26 @@ func absPathStmt(f *goFile, name string, c model.Check) ast.Stmt {
 		return ret(validationError(f, name, str(c.Key), value, "RuleAbsolutePath", sprintf(where+": %q is not an absolute path", value)))
 	}
 	field := dot("v", c.Field)
+	if c.InPatch {
+		// A patch's value is checked when it holds one
+		// (0059-PLAN-promote-stable-subagents-and-plan-operations.md, deviation 1).
+		field = id("pv")
+	}
+	var check ast.Stmt
 	switch c.Shape {
 	case model.RefPointer:
-		return ifStmt(nil, binary(binary(field, token.NEQ, nilExpr()), token.LAND, not(call(dot("how", "abs"), star(field)))), fail(star(field)))
+		check = ifStmt(nil, binary(binary(field, token.NEQ, nilExpr()), token.LAND, not(call(dot("how", "abs"), star(field)))), fail(star(field)))
 	case model.RefSlice:
 		elem := sprintf(c.Key+"[%d]", id("i"))
-		return rangeStmt(id("i"), id("x"), field, ifStmt(nil, not(call(dot("how", "abs"), id("x"))),
+		check = rangeStmt(id("i"), id("x"), field, ifStmt(nil, not(call(dot("how", "abs"), id("x"))),
 			ret(validationError(f, name, elem, id("x"), "RuleAbsolutePath", sprintf(where+"[%d]: %q is not an absolute path", id("i"), id("x"))))))
 	default:
-		return ifStmt(nil, not(call(dot("how", "abs"), field)), fail(field))
+		check = ifStmt(nil, not(call(dot("how", "abs"), field)), fail(field))
 	}
+	if c.InPatch {
+		return ifStmt(define(exprs(id("pv"), id("ok")), call(sel(dot("v", c.Field), "Value"))), id("ok"), check)
+	}
+	return check
 }
 
 // validationError is &ValidationError{...} for a failed check: the Go type,

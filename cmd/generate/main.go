@@ -41,6 +41,7 @@ func runWith(args []string, p *model.Protocol) error {
 	schemaDir := fs.String("schema", "", "path to schema directory (defaults to <repo>/schema)")
 	outDir := fs.String("out", "", "output directory for generated go files (defaults to <repo>)")
 	writeManifest := fs.Bool("write-unstable-manifest", false, "freeze the unstable-origin API into <schema>/"+load.ManifestFile+", once, and generate nothing")
+	promoteStable := fs.Bool("promote-stable", false, "drop from <schema>/"+load.ManifestFile+" what the stable schema now defines, keeping what it dropped, and generate nothing")
 	// -h is a request for the usage, which flag has printed, not a failure
 	// (0049-MADR-remediate-the-2026-11-01-debugging-pass.md, G33).
 	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
@@ -66,8 +67,20 @@ func runWith(args []string, p *model.Protocol) error {
 			*outDir = repoRoot
 		}
 	}
+	if *writeManifest && *promoteStable {
+		return errors.New("-write-unstable-manifest and -promote-stable are two runs")
+	}
 	if *writeManifest {
 		return load.WriteUnstableManifest(*schemaDir)
+	}
+	// A pin move narrows the manifest to what is still unstable
+	// (0059-MADR-promote-stable-subagents-and-plan-operations.md, D2).
+	if *promoteStable {
+		done, err := load.PromoteStable(*schemaDir)
+		for _, line := range done {
+			fmt.Fprintln(os.Stderr, "generate:", line)
+		}
+		return err
 	}
 	meta, schema, prov, err := loadSchema(*schemaDir)
 	if err != nil {
@@ -86,9 +99,14 @@ func runWith(args []string, p *model.Protocol) error {
 	if err != nil {
 		return err
 	}
-	unstable, err := renderUnstable(*schemaDir, root, meta, schema, prov, p)
+	unstable, skipped, err := renderUnstable(*schemaDir, root, meta, schema, prov, p)
 	if err != nil {
 		return err
+	}
+	// Each unstable value skipped is named, so none goes silently
+	// (0059-MADR-promote-stable-subagents-and-plan-operations.md, D10).
+	for _, s := range skipped {
+		fmt.Fprintln(os.Stderr, "generate: unstable:", s)
 	}
 	files = append(files, unstable...)
 	if err := output.Check(*outDir, root, files); err != nil {
@@ -149,40 +167,44 @@ func modulePath(b []byte) (string, error) {
 
 // renderUnstable renders package unstable: what the live unstable files add
 // beyond the manifest (load.NewUnstable). It renders nothing without a
-// manifest or without the live files, and when they add nothing.
-func renderUnstable(schemaDir, root string, acpMeta *load.Meta, acpSchema *load.Schema, acpProv *load.Provenance, p *model.Protocol) ([]emit.File, error) {
+// manifest or without the live files, and when they add nothing. It returns,
+// besides, the values of stable open enums it skips (emit.SkipOpenEnumValues).
+func renderUnstable(schemaDir, root string, acpMeta *load.Meta, acpSchema *load.Schema, acpProv *load.Provenance, p *model.Protocol) ([]emit.File, []string, error) {
 	manifest, found, err := load.ReadUnstableManifest(schemaDir)
 	if err != nil || !found {
-		return nil, err
+		return nil, nil, err
 	}
 	liveMeta, metaFound, err := load.ReadMetaUnstable(schemaDir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	liveSchema, schemaFound, err := load.ReadSchemaUnstable(schemaDir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if !metaFound || !schemaFound {
-		return nil, nil
+		return nil, nil, nil
 	}
 	stableMeta, err := load.ReadMeta(schemaDir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	stableSchema, err := load.ReadSchema(schemaDir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	u, err := load.NewUnstable(stableMeta, stableSchema, liveMeta, liveSchema, manifest, acpMeta, acpSchema, acpProv)
 	if err != nil || u.Empty() {
-		return nil, err
+		return nil, nil, err
 	}
 	m, err := model.Build(model.Input{Meta: u.Meta, Schema: u.Schema, Provenance: u.Provenance, Protocol: p})
 	if err != nil {
-		return nil, fmt.Errorf("unstable: %w", err)
+		return nil, nil, fmt.Errorf("unstable: %w", err)
 	}
-	return emit.RenderUnstable(m, emit.Unstable{Root: root, Local: u.Local, Variants: u.Variants, Wires: u.Wires})
+	eu := emit.Unstable{Root: root, Local: u.Local, Variants: u.Variants, Wires: u.Wires}
+	skipped := emit.SkipOpenEnumValues(m, &eu)
+	files, err := emit.RenderUnstable(m, eu)
+	return files, skipped, err
 }
 
 // loadSchema reads the generator's inputs in schemaDir, by load.Committed,

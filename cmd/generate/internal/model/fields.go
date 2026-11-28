@@ -110,6 +110,9 @@ type Facts struct {
 	Minimum   *json.Number
 	Maximum   *json.Number
 	MinLength *int
+	// MinItems is the array's minItems, checked when 1 as a non-empty array
+	// (0059-MADR-promote-stable-subagents-and-plan-operations.md, D4).
+	MinItems *int
 	// DefaultOnError, SkipInvalidItems and DefaultOnNull are the
 	// x-deserialize keywords. DefaultOnNull is what the decoders already do
 	// for an array or an object, so no emitter reads it; the engine case
@@ -623,6 +626,7 @@ func factsOf(prop *load.Definition) Facts {
 		Minimum:          prop.Minimum,
 		Maximum:          prop.Maximum,
 		MinLength:        prop.MinLength,
+		MinItems:         prop.MinItems,
 		DefaultOnError:   prop.XDeserializeDefaultOnError,
 		SkipInvalidItems: prop.XDeserializeSkipInvalidItems,
 		DefaultOnNull:    prop.XDeserializeDefaultOnNull,

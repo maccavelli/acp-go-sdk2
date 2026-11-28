@@ -218,21 +218,25 @@ Helper constructors are provided to reduce boilerplate when working with union t
 
 - Content blocks: `acp.TextBlock`, `acp.ImageBlock`, `acp.AudioBlock`,
   `acp.ResourceLinkBlock`, `acp.ResourceBlock`.
-- Tool content: `acp.ToolContent`, `acp.ToolDiffContent`, `acp.ToolTerminalRef`.
+- Tool content: `acp.ToolContent`, `acp.ToolDiffContent`, `acp.ToolTerminalRef`,
+  `acp.ToolSessionRef`, the last refused unless the client advertised `subagents`.
 - Session updates: `acp.UpdateUserMessage`, `acp.UpdateAgentMessage` and
   `acp.UpdateAgentThought`, each with a `Text` form; `acp.UpdatePlan`;
   `acp.UpdateAvailableCommands`, `acp.UpdateCurrentMode`,
   `acp.UpdateConfigOptions`, `acp.UpdateSessionTitle`, `acp.UpdateUsage`,
-  `acp.UpdateNotice`, `acp.UpdateCompaction`, `acp.UpdateCompactionSummary`
-  and `acp.UpdateCompactionSummaryText`. Each takes the variant's required
-  keys; optional fields are set on the variant it returns. `UpdateNotice` and
-  the compaction updates are refused unless the client advertised
-  `session.notices` or `session.compaction`. `SessionUpdate.Kind()` names the
+  `acp.UpdateNotice`, `acp.UpdateCompaction`, `acp.UpdateCompactionSummary`,
+  `acp.UpdateCompactionSummaryText`, `acp.UpdatePlanContent`,
+  `acp.UpdatePlanRemoved`, `acp.UpdateSubagent`, `acp.UpdateSessionMessage`
+  and `acp.UpdateSessionMessageChunk`. Each takes the variant's required
+  keys; optional fields are set on the variant it returns. `UpdateNotice`, the
+  compaction updates, the plan updates and the subagent updates are refused
+  unless the client advertised `session.notices`, `session.compaction`,
+  `plan` or `subagents`. `SessionUpdate.Kind()` names the
   variant a value sends, or the `sessionUpdate` of an unknown one received;
   `ContentBlock`, `ToolCallContent`, `RequestPermissionOutcome`,
   `SessionConfigOption`, `AuthMethod`, `McpServer`,
   `CreateElicitationRequest`, `CreateElicitationResponse`, `MultiSelectItems`,
-  `SetSessionConfigOptionRequest` and the unstable `PlanUpdateContent` have
+  `SetSessionConfigOptionRequest` and `PlanUpdateContent` have
   the same `Kind()`, reading `type`, `outcome`, `mode` or `action`. A variant
   sent with no discriminator is named as the schema names it: `agent`,
   `stdio`, `value_id` or `titled`.
@@ -398,7 +402,7 @@ lists the differences.
 
 #### Patch fields
 
-Twelve properties of ACP's update messages have patch semantics: left out, the
+Sixteen properties of ACP's update messages have patch semantics: left out, the
 receiver keeps what it stored; `null`, it clears it; a value, it replaces it.
 Each is an `acp.Patch[T]`, which holds those three states:
 
@@ -406,8 +410,13 @@ Each is an `acp.Patch[T]`, which holds those three states:
 | :--- | :--- |
 | `CompactionUpdate`, `SessionCompactionUpdate` | `Summary` `Patch[[]ContentBlock]`, `Error` `Patch[string]`, `Meta` `Patch[map[string]any]` |
 | `SessionInfoUpdate`, `SessionSessionInfoUpdate` | `Title` and `UpdatedAt` `Patch[string]` |
-| `SubagentUpdate`, `SessionSubagentUpdate` (unstable) | `Title` and `Description` `Patch[string]`, `Capabilities` `Patch[SubagentSessionCapabilities]`, `State` `Patch[StateUpdate]`, `Meta` `Patch[map[string]any]` |
-| `SessionMessage`, `SessionUpdateSessionMessage` (unstable) | `Content` `Patch[[]ContentBlock]`, `Meta` `Patch[map[string]any]` |
+| `SubagentUpdate`, `SessionSubagentUpdate` | `Title`, `Description` and `Cwd` `Patch[string]`, `AdditionalDirectories` `Patch[[]string]`, `Capabilities` `Patch[SubagentSessionCapabilities]`, `State` `Patch[StateUpdate]`, `Meta` `Patch[map[string]any]` |
+| `SessionMessage`, `SessionUpdateSessionMessage` | `Content` `Patch[[]ContentBlock]`, `SenderMessageId` and `RecipientMessageId` `Patch[MessageId]`, `Meta` `Patch[map[string]any]` |
+
+A malformed patch value is read as absent, as the schema allows, except for
+`SubagentUpdate`'s `cwd` and `additionalDirectories`, which the schema does
+not let default: a malformed one fails the message
+([0059-MADR-promote-stable-subagents-and-plan-operations.md](docs/decisions/0059-MADR-promote-stable-subagents-and-plan-operations.md)).
 
 The zero value is absent, and a field left unset is not sent.
 `acp.PatchValue(v)` replaces the stored value and `acp.PatchNull[T]()` clears
@@ -443,12 +452,14 @@ if v, ok := u.Title.Value(); ok {
 #### Paths
 
 ACP requires every file path in the protocol to be absolute. The SDK checks the
-17 properties that carry one: `cwd` and `additionalDirectories` of
+20 properties that carry one: `cwd` and `additionalDirectories` of
 `session/new`, `session/load`, `session/resume` and the unstable
 `session/fork`; the `cwd` filter of `session/list` and the `cwd` and
 `additionalDirectories` of each session it lists; the `command` of a stdio MCP
 server; the `path` of `fs/read_text_file` and `fs/write_text_file`; the `cwd`
-of `terminal/create`; and the `path` of a tool-call location and of a diff.
+of `terminal/create`; the `path` of a tool-call location and of a diff; the
+`cwd` and each `additionalDirectories` entry of a `subagent_update`, when it
+holds a value; and the `path` of a markdown plan.
 A failure is a `*acp.ValidationError` with `Rule` `acp.RuleAbsolutePath`, such
 as `NewSessionRequest: cwd: "" is not an absolute path`.
 
@@ -605,9 +616,9 @@ receives against the capabilities in the record:
   `elicitation.form` or `.url`, and an elicitation in any other mode, which no
   capability advertises, is refused, as `elicitation.<mode>`, with every
   capability advertised; a `notice` update needs `session.notices`, a
-  compaction update `session.compaction`, and the unstable `subagent_update`,
-  `session_message` and `session_message_chunk` need `subagents`, and the
-  unstable `plan_update` and `plan_removed` need `plan`; a `boolean` config
+  compaction update `session.compaction`, and `subagent_update`,
+  `session_message`, `session_message_chunk` and a tool call's `session`
+  content need `subagents`, and `plan_update` and `plan_removed` need `plan`; a `boolean` config
   option, wherever an agent sends one, and a `session/set_config_option` of
   type `boolean` need `session.configOptions.boolean`; a `terminal` auth method
   in the `initialize` answer needs `auth.terminal`; and the unstable `jump`,
@@ -1942,9 +1953,17 @@ to it via stdio.
 ## Stability
 
 Package `acp` keeps Go's compatibility promise for `v1`: a minor release adds
-API and removes none. That holds for the names the ACP unstable schema gave it
-too. They are frozen in `schema/unstable-v1.json` and stay as they are,
-whatever later unstable schemas change or drop. Each carries a `Deprecated:`
+API and removes none, unless a record accepts a break, names it, and lists
+it for the API gate (`scripts/api_breaks.json`). `v1.37.0` is the one such
+release: it removes the 16 names the stable schema dropped when it made
+subagents and plan operations stable, and `PlanFile`, which only the dropped
+`file` plan type used
+([0059-MADR-promote-stable-subagents-and-plan-operations.md](docs/decisions/0059-MADR-promote-stable-subagents-and-plan-operations.md)).
+The promise holds for the names the ACP unstable schema gave `acp` too. They
+are frozen in `schema/unstable-v1.json` and stay as they are, whatever later
+unstable schemas change or drop, until the stable schema defines them: a pin
+move then promotes them, through `go run ./cmd/generate -promote-stable`,
+to the stable shape. Each carries a `Deprecated:`
 notice that says so, so staticcheck's SA1019 reports a use of one. Implementing
 `acp.AgentExperimental` or `acp.ClientExperimental` is one such use.
 
@@ -1961,8 +1980,12 @@ it, and `make api` lists those changes without gating them.
   which decodes the payload `acp`'s union keeps in its `Unknown`.
 - A new field of an `acp` type is not emitted.
 
-When a definition stabilizes, it moves to `acp` under the same name. The policy
-is [0039-MADR-five-adopter-additions-on-schema-1-25-0.md](docs/decisions/0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
+When a definition stabilizes, it moves to `acp` under the same name, and the
+name it had here stays as a deprecated alias, as `unstable.SessionReference`
+and `unstable.ToolCallContentSession` do. A value the unstable schema adds to
+an open enumeration of `acp`, such as `SessionConfigOptionCategory`'s `speed`,
+gets no name: the enumeration carries it as a string. The policy is
+[0039-MADR-five-adopter-additions-on-schema-1-25-0.md](docs/decisions/0039-MADR-five-adopter-additions-on-schema-1-25-0.md).
 
 Package `remote` is outside the promise too. The RFD it implements is Active,
 not Completed, so a name there may change or go away in a minor release when

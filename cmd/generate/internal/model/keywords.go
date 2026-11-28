@@ -56,6 +56,12 @@ var keywords = map[string]Treatment{
 	"minimum":   TreatTypeOrValidate,
 	"maximum":   TreatTypeOrValidate,
 	"minLength": TreatValidate,
+	// 1 only, as a non-empty array; the model refuses any other bound, and if
+	// and then wherever it builds a type
+	// (0059-MADR-promote-stable-subagents-and-plan-operations.md, D4).
+	"minItems": TreatValidate,
+	"if":       TreatValidate,
+	"then":     TreatValidate,
 
 	"description": TreatAnnotation,
 	"deprecated":  TreatAnnotation,

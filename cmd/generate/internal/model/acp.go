@@ -121,6 +121,12 @@ var ACP = Protocol{
 		{Definition: defSubagent, Property: keyMeta, Source: srcSubagentPatch},
 		{Definition: defMessage, Property: "content", Source: srcMessageContent},
 		{Definition: defMessage, Property: keyMeta, Source: srcMessageMeta},
+		// Stable since schema 1.34.0
+		// (0059-MADR-promote-stable-subagents-and-plan-operations.md, D5).
+		{Definition: defSubagent, Property: keyCwd, Source: srcSubagentDirPatch},
+		{Definition: defSubagent, Property: keyRoots, Source: srcSubagentDirPatch},
+		{Definition: defMessage, Property: "senderMessageId", Source: srcMessageIDPatch},
+		{Definition: defMessage, Property: "recipientMessageId", Source: srcMessageIDPatch},
 	},
 	// The optional raw properties whose explicit null the schema keeps apart
 	// from omission (0019-PLAN-generator-hardening.md, G3).
@@ -195,6 +201,10 @@ var ACP = Protocol{
 		{Definition: "CreateTerminalRequest", Property: keyCwd, Source: srcAllPaths},
 		{Definition: "ToolCallLocation", Property: keyPath, Source: srcAllPaths},
 		{Definition: "Diff", Property: keyPath, Source: srcAllPaths},
+		// (0059-MADR-promote-stable-subagents-and-plan-operations.md, D5.)
+		{Definition: defSubagent, Property: keyCwd, Source: srcSubagentCwd},
+		{Definition: defSubagent, Property: keyRoots, Source: srcSubagentRoots},
+		{Definition: "PlanMarkdown", Property: keyPath, Source: srcPlanPath},
 	},
 	// The properties and variants the negotiated capabilities gate, which
 	// the SDK checks on what each side sends and receives
@@ -224,6 +234,9 @@ var ACP = Protocol{
 		{Side: sideClient, Definition: defSessionUpdate, Variant: "subagent_update", Capability: capSubagents, Source: srcSubagents, Kind: GateVariant},
 		{Side: sideClient, Definition: defSessionUpdate, Variant: "session_message", Capability: capSubagents, Source: srcSubagents, Kind: GateVariant},
 		{Side: sideClient, Definition: defSessionUpdate, Variant: "session_message_chunk", Capability: capSubagents, Source: srcSubagents, Kind: GateVariant},
+		// A tool call's reference to another session, wherever a tool call's
+		// content travels (0059-MADR-promote-stable-subagents-and-plan-operations.md, D5).
+		{Side: sideClient, Definition: "ToolCallContent", Variant: "session", Capability: capSubagents, Source: srcSessionContent, Kind: GateVariant},
 		{Side: sideClient, Definition: "SessionConfigOption", Variant: variantBoolean, Capability: "session.configOptions.boolean", Source: srcBooleanOption, Kind: GateVariant},
 		{Side: sideClient, Definition: "InitializeResponse", Property: "authMethods", Variant: "terminal", Capability: "auth.terminal", Source: srcTerminalAuth, Kind: GateVariant},
 		// (0049-PLAN-surface-fixes.md, phase 4: S5, S8, S9 and S3.)
@@ -302,6 +315,12 @@ const (
 	srcMessageContent = "Omitted leaves content unchanged; `null` or `[]` clears it."
 	// srcMessageMeta is from the schema, SessionMessage's _meta.
 	srcMessageMeta = "Omitted leaves metadata unchanged; `null` removes it."
+	// srcSubagentDirPatch is from the schema, SubagentUpdate's cwd and
+	// additionalDirectories.
+	srcSubagentDirPatch = "Omitted means unchanged. `null` clears the reported value."
+	// srcMessageIDPatch is from the schema, SessionMessage's senderMessageId
+	// and recipientMessageId.
+	srcMessageIDPatch = "Omitted leaves the stored value unchanged. `null` clears it. A value replaces it."
 	// srcMcpErrorData is from the unstable schema, McpError's data.
 	srcMcpErrorData = "Optional error data; explicit null is retained."
 	// srcValueIDFallback is from the schema, SetSessionConfigOptionRequest's
@@ -321,6 +340,11 @@ const (
 	srcCwd = "The cwd ... MUST be an absolute path."
 	// srcRoots is from <https://agentclientprotocol.com/protocol/session-setup>, additional workspace roots.
 	srcRoots = "each additionalDirectories entry MUST be an absolute path"
+	// srcSubagentCwd, srcSubagentRoots and srcPlanPath are from the schema,
+	// SubagentUpdate's cwd and additionalDirectories and PlanMarkdown's path.
+	srcSubagentCwd   = "The child's working directory. Must be an absolute path."
+	srcSubagentRoots = "Additional workspace roots for the child. Each path MUST be absolute."
+	srcPlanPath      = "A supplied path MUST be absolute."
 )
 
 // capRoots is the capability that gates additionalDirectories.
@@ -375,16 +399,20 @@ const (
 	srcBooleanOption = "Agents MUST NOT include type: \"boolean\" options in configOptions payloads unless the Client advertised support"
 	// srcTerminalAuth is from the schema, AuthMethodTerminal.
 	srcTerminalAuth = "Agents MUST advertise this method only when the client enabled its terminal authentication capability"
-	// srcSubagents is from the unstable schema, SubagentCapabilities.
+	// srcSubagents is from the schema, SubagentCapabilities, stable since
+	// schema 1.34.0 (0059-MADR-promote-stable-subagents-and-plan-operations.md, I13).
 	srcSubagents = "The client must advertise this capability before the agent sends subagent updates or session-directed messages."
+	// srcSessionContent is from the schema, ToolCallContent's session variant.
+	srcSessionContent = "Agents send it only when the Client advertised the `subagents` Client capability."
 	// srcBooleanSet is from the schema, SessionConfigOptionsCapabilities' boolean.
 	srcBooleanSet = "the client may send `session/set_config_option` requests with `type: \"boolean\"`"
 	// srcAdvertisedAuth is from the schema, AuthenticateRequest's methodId.
 	srcAdvertisedAuth = "Must be one of the methods advertised in the initialize response."
 	// srcPromptOptIn is from the schema, PromptCapabilities.
 	srcPromptOptIn = "Other variants must be explicitly opted in to."
-	// srcPlan is from the unstable schema, ClientCapabilities' plan.
-	srcPlan = "Whether the client supports `plan_update` and `plan_removed` session updates."
+	// srcPlan is from the schema, ClientCapabilities' plan, stable since
+	// schema 1.34.0 (0059-MADR-promote-stable-subagents-and-plan-operations.md, I13).
+	srcPlan = "Whether the Client supports `plan_update` and `plan_removed` session updates."
 	// srcNesJump, srcNesRename and srcNesSearchAndReplace are from the
 	// unstable schema, ClientNesCapabilities.
 	srcNesJump             = "Whether the client supports the `jump` suggestion kind."

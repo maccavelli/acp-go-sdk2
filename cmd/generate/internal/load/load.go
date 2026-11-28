@@ -74,6 +74,15 @@ type Definition struct {
 	Minimum   *json.Number `json:"minimum"`
 	Maximum   *json.Number `json:"maximum"`
 	MinLength *int         `json:"minLength"`
+	// MinItems is an array's least length: 1 is checked as a non-empty
+	// array, and the model refuses any other bound
+	// (0059-MADR-promote-stable-subagents-and-plan-operations.md, D4).
+	MinItems *int `json:"minItems"`
+	// If and Then state a conditional requirement. They are read so a schema
+	// that holds them parses; the model refuses them on any definition it
+	// builds, where nothing would check the condition (0059-MADR, D4).
+	If   *Definition `json:"if"`
+	Then *Definition `json:"then"`
 	// AdditionalProperties is the schema of the values of an object's other
 	// keys; boolean true decodes as a boolean schema.
 	AdditionalProperties *Definition `json:"additionalProperties"`

@@ -199,16 +199,34 @@ func (m *Model) ownChecks(structs []shape) (map[string][]Check, error) {
 				return nil, err
 			}
 			if m.absProps[f.prop] {
-				shape, ok := pathFieldShape(f.Type)
+				// A patch's value is checked when it holds one
+				// (0059-PLAN-promote-stable-subagents-and-plan-operations.md, deviation 1).
+				typ, inPatch := f.Type, false
+				if typ.Kind == RefPatch && typ.Elem != nil {
+					typ, inPatch = *typ.Elem, true
+				}
+				shape, ok := pathFieldShape(typ)
 				if !ok {
 					return nil, fmt.Errorf("%s: %s: an absolute path must be a string, a pointer to one, or a slice of them, not %s", s.name, f.Key, f.Type)
 				}
-				c = append(c, Check{Kind: CheckAbsolutePath, Key: f.Key, Shape: shape})
+				c = append(c, Check{Kind: CheckAbsolutePath, Key: f.Key, Shape: shape, InPatch: inPatch})
 			}
-			if owner, ok := m.nonEmptyProps[f.prop]; ok {
-				if f.Type.Kind != RefSlice {
-					return nil, fmt.Errorf("%s: a non-empty rule needs an array property, not %s", owner, f.Type)
+			owner, ruled := m.nonEmptyProps[f.prop]
+			if ruled && f.Type.Kind != RefSlice {
+				return nil, fmt.Errorf("%s: a non-empty rule needs an array property, not %s", owner, f.Type)
+			}
+			// minItems 1 is the same check as a non-empty rule; no other
+			// bound is checked, so it is refused
+			// (0059-MADR-promote-stable-subagents-and-plan-operations.md, D4).
+			if n := f.Facts.MinItems; n != nil {
+				switch {
+				case f.Type.Kind != RefSlice:
+					return nil, fmt.Errorf("%s.%s: minItems on %s, not an array", s.name, f.Key, f.Type)
+				case *n != 1:
+					return nil, fmt.Errorf("%s.%s: minItems %d is not checked; only 1, a non-empty array, is", s.name, f.Key, *n)
 				}
+			}
+			if ruled || f.Facts.MinItems != nil {
 				c = append(c, Check{Kind: CheckNonEmpty, Key: f.Key, Shape: RefSlice})
 			}
 			closed, err := m.closedEnumCheck(s.name, f)

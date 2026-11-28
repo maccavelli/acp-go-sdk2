@@ -76,7 +76,11 @@ before changing the generator.
 `make fuzz` and `make mutation-engine` / `make mutation-generated` are
 optional before a release. They report; neither gates.
 
-A schema bump never rewrites `schema/unstable-v1.json`. `make version`
+A schema bump never widens `schema/unstable-v1.json`. When the new stable
+schema defines what the manifest keeps, run
+`cd cmd/generate && go run . -promote-stable` before `make version`: it drops
+what is now stable and names what of its frozen shape the stable schema
+lacks, which goes with it (0059-MADR-promote-stable-subagents-and-plan-operations.md, D2). `make version`
 downloads the four schema files and not the manifest, and
 `-write-unstable-manifest` refuses to replace it, so `acp`'s unstable-origin
 API stays as it was frozen. What the new unstable schema adds goes to package
@@ -104,7 +108,9 @@ bump's record, with what `unstable` gained and lost
    `make api` runs `apidiff`, through `scripts/check_api.py`, on the root
    package, `agentproc`, `acptest` and `clienthost` against the newest `v1`
    tag, a package the tag lacks against an empty one. It fails on an
-   incompatible change, and lists the compatible ones: when there are any, the
+   incompatible change, unless the record that accepted it lists it, against
+   that tag, in `scripts/api_breaks.json`: then the incompatible lines must be
+   exactly the listed ones (0059-MADR-promote-stable-subagents-and-plan-operations.md, D11). It lists the compatible ones: when there are any, the
    release is a minor (`vX.Y+1.0`), otherwise a patch. It compares `unstable`
    and `remote` too, lists their incompatible changes under their own heading
    without failing, and counts their compatible ones with the rest. It needs

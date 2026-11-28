@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+- **Removed**, an accepted break of the `v1` promise
+  ([0059-MADR](docs/decisions/0059-MADR-promote-stable-subagents-and-plan-operations.md), listed for the API gate in
+  `scripts/api_breaks.json`): 17 names. The 16 ACP schema 1.34.0's stable shape dropped when it made subagents and
+  plan operations stable, and `PlanFile`, which only the dropped `file` plan type used. `IdleStateUpdateCancelled.Usage`, `IdleStateUpdateEndTurn.Usage`, `IdleStateUpdateError.Usage`,
+  `IdleStateUpdateMaxTokens.Usage`, `IdleStateUpdateMaxTurnRequests.Usage`, `IdleStateUpdateNone.Usage`,
+  `IdleStateUpdateOther.Usage`, `IdleStateUpdateRefusal.Usage` and `StateUpdateIdle.Usage`; `PlanUpdateContent.File`,
+  `PlanUpdateContentFile`, `NewPlanUpdateContentFile` and `PlanFile`; `SessionMessageChunk.RecipientSessionId`,
+  `SessionMessageChunk.SenderSessionId`, `SessionUpdateSessionMessageChunk.RecipientSessionId` and
+  `SessionUpdateSessionMessageChunk.SenderSessionId`. Migration: a plan held in a file, a `PlanFile` before, is a `markdown` plan whose new
+  `Path` names the file (`NewPlanUpdateContentMarkdown`, then set `Markdown.Path`), as the stable schema replaced the
+  `file` plan type; a chunk's sender and recipient are the `session_message`'s, which carries them; an idle state's
+  token usage has no stable place at schema 1.35.0, where it is still unstable.
+  `PlanUpdateContent.Kind` no longer returns `"file"`.
+- Promoted to stable, on ACP schema 1.35.0 (from 1.31.0): `subagent_update`, `session_message`,
+  `session_message_chunk`, the `StateUpdate` family, `plan_update`, `plan_removed`, the plan types, and the client's
+  `subagents` and `plan` capabilities. They no longer carry the deprecation notice or the schema's UNSTABLE text, so
+  staticcheck's SA1019 stops reporting their use. `ToolCallContent.Session`, `ToolCallContentSession` and
+  `SessionReference` moved from package `unstable` to `acp`; `unstable.SessionReference` and
+  `unstable.ToolCallContentSession` stay as deprecated aliases of `acp`'s types, and
+  `unstable.DecodeToolCallContentSession` as a deprecated function.
+- Added the stable fields: `SubagentUpdate.Cwd` and `.AdditionalDirectories` (`Patch`, absolute paths, and, as the
+  schema gives them no default, a malformed value fails the message), `SessionMessage.SenderMessageId` and
+  `.RecipientMessageId` (`Patch`), and `PlanMarkdown.Path` (an absolute path); and the helpers `UpdatePlanContent`,
+  `UpdatePlanRemoved`, `UpdateSubagent`, `UpdateSessionMessage`, `UpdateSessionMessageChunk` and `ToolSessionRef`.
+  A tool call's `session` content is refused unless the client advertised `subagents`. `ToolCallContent.Kind`
+  returns `"session"` for it.
+- The generator reads schema 1.35.0: `minItems` 1 is checked as a non-empty array, `if` and `then` are refused where
+  a type is built, a `not` that excludes a sibling variant's discriminator value is accepted, and a value the unstable
+  schema adds to a stable open enumeration, `SessionConfigOptionCategory`'s `speed`, is skipped and named. A new mode,
+  `go run ./cmd/generate -promote-stable`, narrows the manifest to what is still unstable.
+- `scripts/check_api.py` reads `scripts/api_breaks.json`, the recorded break list: against an entry's base the gate
+  passes only when the incompatible lines are exactly the entry's; against any other base an entry does nothing.
+
 - Made `agentproc`'s tests that need an agent's exit seen within a grace run under a grace of 3 s (`exitGrace`), and
   rescaled five bounds that are not a grace (`burstWait` 35 s, `tapErrorWait` 39 s, `tappedFramesGrace` 28 s,
   `lastOutputGrace` 42 s, `releasedWait` 35 s), so a loaded runner under `-race` no longer fails them; tests only.

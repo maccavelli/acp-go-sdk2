@@ -24,7 +24,9 @@
 //
 // A new field of an acp type is emitted nowhere: it reaches a program as the
 // raw JSON it arrived as. When a definition stabilizes, it moves to acp under
-// the same name.
+// the same name, and its name here stays as a deprecated alias of acp's, as
+// SessionReference and ToolCallContentSession do since schema 1.35.0
+// (docs/decisions/0059-MADR-promote-stable-subagents-and-plan-operations.md).
 //
 // The code here uses acp's exported API only. A failed Validate returns
 // *acp.ValidationError, whose text is its fallback, "Type: Field: Rule", and

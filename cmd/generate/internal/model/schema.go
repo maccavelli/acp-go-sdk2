@@ -280,6 +280,20 @@ func checkKeywords(path string, d *load.Definition, place placement, inCollectio
 	if inCollection && (d.Minimum != nil || d.Maximum != nil || d.MinLength != nil) {
 		return fmt.Errorf("%s: minimum, maximum or minLength on an array's items or a map's values is not checked", path)
 	}
+	if inCollection && d.MinItems != nil {
+		return fmt.Errorf("%s: minItems on an array's items or a map's values is not checked", path)
+	}
+	// Validate checks minItems on a property's field alone
+	// (0059-MADR-promote-stable-subagents-and-plan-operations.md, row S31).
+	if d.MinItems != nil && place != placeProperty {
+		return fmt.Errorf("%s: minItems is checked on a property only, not here", path)
+	}
+	// Nothing generated checks a condition: if and then are read so a schema
+	// that holds them parses, and refused on any definition the model builds
+	// (0059-MADR-promote-stable-subagents-and-plan-operations.md, D4).
+	if d.If != nil || d.Then != nil {
+		return fmt.Errorf("%s: if or then is not checked by the generated code", path)
+	}
 	if d.Ref != "" {
 		if place == placeDefinition {
 			return fmt.Errorf("%s: a definition that is only a $ref has no Go type of its own", path)
@@ -320,6 +334,7 @@ func refSiblings(d *load.Definition) []string {
 		{"x-docs-ignore", d.DocsIgnore}, {"const", d.Const != nil}, {"x-side", d.XSide != ""}, {"x-method", d.XMethod != ""},
 		{"default", d.Default != nil}, {"discriminator", d.Discriminator != nil}, {"format", d.Format != ""},
 		{"minimum", d.Minimum != nil}, {"maximum", d.Maximum != nil}, {"minLength", d.MinLength != nil},
+		{"minItems", d.MinItems != nil}, {"if", d.If != nil}, {"then", d.Then != nil},
 		{kwAdditional, d.AdditionalProperties != nil}, {kwNot, d.Not != nil}, {kwUnevaluated, d.UnevaluatedProperties != nil},
 		{"x-deserialize-default-on-error", d.XDeserializeDefaultOnError}, {"x-deserialize-skip-invalid-items", d.XDeserializeSkipInvalidItems},
 		{"x-deserialize-default-on-null", d.XDeserializeDefaultOnNull},

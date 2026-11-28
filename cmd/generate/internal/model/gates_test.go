@@ -249,8 +249,10 @@ func checkCommittedGates(t *testing.T, m *Model) {
 			}
 		}
 	}
-	if len(ACP.CapabilityRules) != 36 || n != 39 {
-		t.Errorf("%d checks resolve from %d capability rules, want 39 from 36: %v", n, len(ACP.CapabilityRules), own)
+	// 0059-MADR-promote-stable-subagents-and-plan-operations.md, D5, adds
+	// ToolCallContent's session variant, which resolves once.
+	if len(ACP.CapabilityRules) != 37 || n != 40 {
+		t.Errorf("%d checks resolve from %d capability rules, want 40 from 37: %v", n, len(ACP.CapabilityRules), own)
 	}
 	for _, r := range ACP.CapabilityRules {
 		for _, ty := range m.ruleTypes(r.Definition) {

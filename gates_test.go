@@ -149,6 +149,9 @@ func validReply(result any) error {
 	switch r := result.(type) {
 	case *CreateElicitationResponse:
 		*r = NewCreateElicitationResponseCancel()
+	case *RequestPermissionResponse:
+		// An outcome is required (0059-MADR's row S29 receives a permission request).
+		r.Outcome = NewRequestPermissionOutcomeCancelled()
 	case *PromptResponse:
 		// A stop reason is a closed enumeration, which the SDK checks on what
 		// it sends (0049-PLAN-surface-fixes.md, phase 3).
@@ -525,6 +528,20 @@ func valueGates(t *testing.T) []valueGate {
 			func(n *Negotiation, on bool) {
 				n.Request.ClientCapabilities.Subagents = when(on, &SubagentCapabilities{})
 			}),
+		// A tool call's session reference (0059-MADR-promote-stable-subagents-and-plan-operations.md, D5, row S7).
+		update("session", "subagents",
+			`{"sessionUpdate":"tool_call","toolCallId":"c","title":"t","content":[{"type":"session","sessionId":"child"}]}`,
+			func(n *Negotiation, on bool) {
+				n.Request.ClientCapabilities.Subagents = when(on, &SubagentCapabilities{})
+			}),
+		// The same in a permission request's toolCall, which D5 names too (row S29).
+		{gatedMethod: gatedMethod{wire: ClientMethodSessionRequestPermission, capability: "subagents",
+			params: decoded[RequestPermissionRequest](t, `{"sessionId":"s","options":[{"optionId":"o","name":"Allow","kind":"allow_once"}],`+
+				`"toolCall":{"toolCallId":"c","content":[{"type":"session","sessionId":"child"}]}}`),
+			send: fromAgent((*AgentSideConnection).RequestPermission),
+			advertise: func(n *Negotiation, on bool) {
+				n.Request.ClientCapabilities.Subagents = when(on, &SubagentCapabilities{})
+			}}, variant: "session"},
 		update("boolean", "session.configOptions.boolean",
 			`{"sessionUpdate":"config_option_update","configOptions":[{"type":"boolean","id":"b","name":"B","currentValue":true}]}`,
 			func(n *Negotiation, on bool) {
@@ -546,9 +563,11 @@ func valueGates(t *testing.T) []valueGate {
 func TestValueGates(t *testing.T) {
 	t.Parallel()
 	gates := valueGates(t)
-	// 22 with the three subagent updates (0019-PLAN-issue-fixes.md, B24).
-	if len(gates) != 22 {
-		t.Fatalf("%d value gates, want 22", len(gates))
+	// 22 with the three subagent updates (0019-PLAN-issue-fixes.md, B24); 24
+	// with a tool call's session reference in an update and in a permission
+	// request (0059-MADR, D5).
+	if len(gates) != 24 {
+		t.Fatalf("%d value gates, want 24", len(gates))
 	}
 	for _, g := range gates {
 		t.Run(g.capability+" "+g.variant+g.field, func(t *testing.T) {

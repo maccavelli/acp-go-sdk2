@@ -1,0 +1,25 @@
+[
+  {
+    "base": "v1.36.0",
+    "record": "0059-MADR-promote-stable-subagents-and-plan-operations.md",
+    "incompatible": [
+      "IdleStateUpdateCancelled.Usage: removed",
+      "IdleStateUpdateEndTurn.Usage: removed",
+      "IdleStateUpdateError.Usage: removed",
+      "IdleStateUpdateMaxTokens.Usage: removed",
+      "IdleStateUpdateMaxTurnRequests.Usage: removed",
+      "IdleStateUpdateNone.Usage: removed",
+      "IdleStateUpdateOther.Usage: removed",
+      "IdleStateUpdateRefusal.Usage: removed",
+      "NewPlanUpdateContentFile: removed",
+      "PlanFile: removed",
+      "PlanUpdateContent.File: removed",
+      "PlanUpdateContentFile: removed",
+      "SessionMessageChunk.RecipientSessionId: removed",
+      "SessionMessageChunk.SenderSessionId: removed",
+      "SessionUpdateSessionMessageChunk.RecipientSessionId: removed",
+      "SessionUpdateSessionMessageChunk.SenderSessionId: removed",
+      "StateUpdateIdle.Usage: removed"
+    ]
+  }
+]

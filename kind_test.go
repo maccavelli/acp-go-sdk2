@@ -276,7 +276,9 @@ func TestKindCoversKeyedStableUnions(t *testing.T) {
 			t.Errorf("%s: every variant carries %q and it is stable, but it has no Kind() string", su.Type, su.Key)
 		}
 	}
-	want := []string{"ContentBlock", "RequestPermissionOutcome", "SessionConfigOption", "SessionUpdate", "ToolCallContent"}
+	// PlanUpdateContent is stable since schema 1.34.0, with its Kind
+	// (0059-MADR-promote-stable-subagents-and-plan-operations.md, row S17).
+	want := []string{"ContentBlock", "PlanUpdateContent", "RequestPermissionOutcome", "SessionConfigOption", "SessionUpdate", "ToolCallContent"}
 	if slices.Sort(covered); !slices.Equal(covered, want) {
 		t.Errorf("keyed stable unions %v, want %v; a change here needs a Kind() or a reason in the MADR", covered, want)
 	}

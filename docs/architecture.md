@@ -484,7 +484,10 @@ decoders to that (0054, D2). It also empties
 an optional raw value that is `null` through `absentIfNull`, so it is not
 sent on, and reads a patch field through `patchOf`, or `patchItems` for an
 array that skips invalid items: a missing key is absent, `null` is null, a
-value that decodes is that value, and one that does not is absent;
+value that decodes is that value, and one that does not is absent; a patch
+field without `x-deserialize-default-on-error`, `SubagentUpdate`'s `cwd` and
+`additionalDirectories`, decodes strictly through `Patch`'s own
+`UnmarshalJSON`, so a malformed value fails the message (0059-PLAN-promote-stable-subagents-and-plan-operations.md, deviation 1);
 `types_gen.go` emits each helper once, and `Patch[T]` with its constructors
 and methods once, when a patch field exists. A null raw value is an absent
 one, as ACP v1 defines it for `rawInput` and `rawOutput`; a required one, such
@@ -494,7 +497,11 @@ as `result`, keeps `null`, and so does an optional one the protocol table's
 non-raw property, or one whose description does not state its source, and a
 model test requires every committed property that says so to be named.
 `Validate` checks what the schema states: a
-union has exactly one variant set, a string meets its `minLength`, a number
+union has exactly one variant set, a string meets its `minLength`, an array
+with `minItems` 1 holds an item (any other `minItems`, and `if` or `then`,
+the model refuses where it builds a type;
+[0059-MADR-promote-stable-subagents-and-plan-operations.md](decisions/0059-MADR-promote-stable-subagents-and-plan-operations.md),
+D4), a number
 meets a bound its Go type does not enforce, and every nested value validates,
 a patch's through the value it holds, and each item of a union variant that is
 a named array or map (G19); an integer bound is computed exactly from the
@@ -964,7 +971,11 @@ Checks that guard this:
   `agentproc`, `acptest` and `clienthost` with the newest `v1` tag's, a package missing from the tag
   against an empty one, taken with `git archive`, or with `BASE`. An incompatible
   change, such as a removed declaration or a method added to an interface,
-  fails; the compatible ones are listed. `apidiff` exits 0 either way, so the
+  fails; the compatible ones are listed, unless `scripts/api_breaks.json`, the
+  recorded break list, holds an entry for the base: then the gate passes only
+  when the incompatible lines are exactly the entry's, and fails on one more or
+  on one listed that does not occur; against any other base an entry does
+  nothing ([0059-MADR-promote-stable-subagents-and-plan-operations.md](decisions/0059-MADR-promote-stable-subagents-and-plan-operations.md), D11). `apidiff` exits 0 either way, so the
   script reads its report. It needs the tags, so CI's Linux job at the newest
   Go fetches every commit and tag. `unstable` and `remote` are reported
   packages: their incompatible changes are listed under a heading of their own
@@ -1048,7 +1059,16 @@ item 1, keeps package `acp` on its `v1` promise while the unstable schema moves.
 - **The manifest.** `schema/unstable-v1.json` is the unstable-origin API `acp`
   exports, frozen once, from schema `1.25.0`, by
   `go run ./cmd/generate -write-unstable-manifest`. That command refuses an existing
-  manifest, and refuses unless the manifest reproduces the merge. The manifest holds:
+  manifest, and refuses unless the manifest reproduces the merge. A pin move may narrow
+  it, never widen it, through `go run ./cmd/generate -promote-stable`
+  (`load.PromoteStable`; [0059-MADR-promote-stable-subagents-and-plan-operations.md](decisions/0059-MADR-promote-stable-subagents-and-plan-operations.md), D2): a kept definition the stable schema
+  now defines is dropped, so `acp` builds it from the stable schema exactly, and what of
+  its frozen shape the stable one lacks goes with it, named on standard error; a changed
+  property or frozen entry the stable schema now defines the same way is dropped; a kept
+  definition only a dropped part reached, as `PlanFile` was, is dropped and named; a
+  fragment nothing names is removed; an item the stable schema defines another way is
+  refused. At `1.35.0` it promoted the subagent, session-message, state and plan
+  definitions and removed the `SessionUpdate` change. The manifest holds:
   - the methods;
   - the name `acp` gives each kept definition;
   - for each replaced definition, the properties and the union order to apply;
@@ -1100,12 +1120,17 @@ item 1, keeps package `acp` on its `v1` promise while the unstable schema moves.
   another first line is hand-written, and kept. At `1.25.0`, the pin the manifest was frozen
   from, `unstable/` held only `doc.go`. Since the pin moved to `1.31.0`
   ([0054-MADR-adopt-acp-schema-1-31-0-and-client-system-prompts.md](decisions/0054-MADR-adopt-acp-schema-1-31-0-and-client-system-prompts.md))
-  it also holds `unstable_gen.go`:
+  it also holds `unstable_gen.go`, and at `1.35.0`
+  ([0059-MADR-promote-stable-subagents-and-plan-operations.md](decisions/0059-MADR-promote-stable-subagents-and-plan-operations.md)):
   - the method-name constants and types of `auth/status`, `auth/status_update`, `session/archive`,
     `session/unarchive`, `session/options`, `session/set_title` and `session/status`;
-  - the definitions they reach;
-  - `ToolCallContentSession`, a new variant of the stable `ToolCallContent`, with its
-    `DecodeToolCallContentSession`.
+  - the definitions they reach, the session cursors and the prompt suggestions among them;
+  - `promoted.go`, hand-written: `SessionReference` and `ToolCallContentSession`, which
+    `acp` declares since `1.35.0`, as deprecated aliases, and `DecodeToolCallContentSession`.
+
+  A value the live unstable schema adds to a stable open enumeration, such as
+  `SessionConfigOptionCategory`'s `speed`, is skipped and named on standard error
+  (`emit.SkipOpenEnumValues`, D10); one added to any other stable type is refused (G15).
 
   The proxy-chain methods are not among them. The file imports the root beside the standard
   library, so the emitter writes imports as goimports formats them: the standard library's, a
@@ -1529,7 +1554,7 @@ cmd/generate/             the generator, its own module
   internal/mutate/        the mutation tool
   testdata/engine/        synthetic engine cases, one txtar each
   testdata/fuzz/          FuzzBuild seeds kept from crashers
-schema/                   schema files, the version stamp, and the frozen unstable-v1.json
+schema/                   schema files, the version stamp, and the unstable-v1.json manifest
 version                   the schema stamp's copy, which make release compares with schema/version
 example/                  agent, client, claude-code, gemini, remote programs
 testdata/json_golden/     JSON goldens
@@ -1543,6 +1568,7 @@ scripts/check_records.py  record numbering and link check
 scripts/check_disclosure.py  real user-home paths in tracked text
 scripts/check_ci_filters.py  CI's and Docs' paths, gates and pins agree
 scripts/check_api.py      the API gate: apidiff against the newest v1 tag
+scripts/api_breaks.json   the recorded breaks the API gate accepts, each against its base only
 scripts/push_guard.py     the pre-push disclosure guard, run over the outgoing commits (make push-guard)
 scripts/test_check_*.py   the scripts' tests, run by make check-tools
 tools/                    the verification tools; tools/README.md

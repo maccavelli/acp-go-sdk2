@@ -491,7 +491,7 @@ func schemaTypes() []schemaType {
 		{
 			Type: "ErrorStopReason",
 			Def:  "ErrorStopReason",
-			File: "unstable-v1.json",
+			File: "schema.json",
 			New:  newOf[ErrorStopReason],
 		},
 		{
@@ -527,7 +527,7 @@ func schemaTypes() []schemaType {
 		{
 			Type: "IdleStateUpdate",
 			Def:  "IdleStateUpdate",
-			File: "unstable-v1.json",
+			File: "schema.json",
 			New:  newOf[IdleStateUpdate],
 		},
 		{
@@ -845,7 +845,7 @@ func schemaTypes() []schemaType {
 		{
 			Type: "PlanCapabilities",
 			Def:  "PlanCapabilities",
-			File: "unstable-v1.json",
+			File: "schema.json",
 			New:  newOf[PlanCapabilities],
 		},
 		{
@@ -867,45 +867,39 @@ func schemaTypes() []schemaType {
 			New:  newOf[PlanEntryStatus],
 		},
 		{
-			Type: "PlanFile",
-			Def:  "PlanFile",
-			File: "unstable-v1.json",
-			New:  newOf[PlanFile],
-		},
-		{
 			Type: "PlanId",
 			Def:  "PlanId",
-			File: "unstable-v1.json",
+			File: "schema.json",
 			New:  newOf[PlanId],
 		},
 		{
 			Type: "PlanItems",
 			Def:  "PlanItems",
-			File: "unstable-v1.json",
+			File: "schema.json",
 			New:  newOf[PlanItems],
 		},
 		{
 			Type: "PlanMarkdown",
 			Def:  "PlanMarkdown",
-			File: "unstable-v1.json",
+			File: "schema.json",
 			New:  newOf[PlanMarkdown],
 		},
 		{
 			Type: "PlanRemoved",
 			Def:  "PlanRemoved",
-			File: "unstable-v1.json",
+			File: "schema.json",
 			New:  newOf[PlanRemoved],
 		},
 		{
 			Type: "PlanUpdate",
 			Def:  "PlanUpdate",
-			File: "unstable-v1.json",
+			File: "schema.json",
 			New:  newOf[PlanUpdate],
 		},
 		{
 			Type: "PlanUpdateContent",
 			Def:  "PlanUpdateContent",
-			File: "unstable-v1.json",
+			File: "schema.json",
 			New:  newOf[PlanUpdateContent],
 		},
 		{
@@ -995,7 +989,7 @@ func schemaTypes() []schemaType {
 		{
 			Type: "RequiresActionStateUpdate",
 			Def:  "RequiresActionStateUpdate",
-			File: "unstable-v1.json",
+			File: "schema.json",
 			New:  newOf[RequiresActionStateUpdate],
 		},
 		{
@@ -1025,7 +1019,7 @@ func schemaTypes() []schemaType {
 		{
 			Type: "RunningStateUpdate",
 			Def:  "RunningStateUpdate",
-			File: "unstable-v1.json",
+			File: "schema.json",
 			New:  newOf[RunningStateUpdate],
 		},
 		{
@@ -1043,7 +1037,7 @@ func schemaTypes() []schemaType {
 		{
 			Type: "SessionCancelCapabilities",
 			Def:  "SessionCancelCapabilities",
-			File: "unstable-v1.json",
+			File: "schema.json",
 			New:  newOf[SessionCancelCapabilities],
 		},
 		{
@@ -1163,13 +1157,13 @@ func schemaTypes() []schemaType {
 		{
 			Type: "SessionMessage",
 			Def:  "SessionMessage",
-			File: "unstable-v1.json",
+			File: "schema.json",
 			New:  newOf[SessionMessage],
 		},
 		{
 			Type: "SessionMessageChunk",
 			Def:  "SessionMessageChunk",
-			File: "unstable-v1.json",
+			File: "schema.json",
 			New:  newOf[SessionMessageChunk],
 		},
 		{
@@ -1195,6 +1189,12 @@ func schemaTypes() []schemaType {
 			Def:  "SessionNotification",
 			File: "schema.json",
 			New:  newOf[SessionNotification],
+		},
+		{
+			Type: "SessionReference",
+			Def:  "SessionReference",
+			File: "schema.json",
+			New:  newOf[SessionReference],
 		},
 		{
 			Type: "SessionResumeCapabilities",
@@ -1223,7 +1223,7 @@ func schemaTypes() []schemaType {
 		{
 			Type: "SessionUpdate",
 			Def:  "SessionUpdate",
-			File: "unstable-v1.json",
+			File: "schema.json",
 			New:  newOf[SessionUpdate],
 		},
 		{
@@ -1253,7 +1253,7 @@ func schemaTypes() []schemaType {
 		{
 			Type: "StateUpdate",
 			Def:  "StateUpdate",
-			File: "unstable-v1.json",
+			File: "schema.json",
 			New:  newOf[StateUpdate],
 		},
 		{
@@ -1283,19 +1283,19 @@ func schemaTypes() []schemaType {
 		{
 			Type: "SubagentCapabilities",
 			Def:  "SubagentCapabilities",
-			File: "unstable-v1.json",
+			File: "schema.json",
 			New:  newOf[SubagentCapabilities],
 		},
 		{
 			Type: "SubagentSessionCapabilities",
 			Def:  "SubagentSessionCapabilities",
-			File: "unstable-v1.json",
+			File: "schema.json",
 			New:  newOf[SubagentSessionCapabilities],
 		},
 		{
 			Type: "SubagentUpdate",
 			Def:  "SubagentUpdate",
-			File: "unstable-v1.json",
+			File: "schema.json",
 			New:  newOf[SubagentUpdate],
 		},
 		{
@@ -1409,7 +1409,7 @@ func schemaTypes() []schemaType {
 		{
 			Type: "UnknownStateUpdate",
 			Def:  "UnknownStateUpdate",
-			File: "unstable-v1.json",
+			File: "schema.json",
 			New:  newOf[UnknownStateUpdate],
 		},
 		{
@@ -2095,10 +2095,6 @@ func schemaUnions() []schemaUnion {
 					Value: "items",
 				},
 				{
-					Field: "File",
-					Value: "file",
-				},
-				{
 					Field: "Markdown",
 					Value: "markdown",
 				},
@@ -2317,6 +2313,10 @@ func schemaUnions() []schemaUnion {
 				{
 					Field: "Terminal",
 					Value: "terminal",
+				},
+				{
+					Field: "Session",
+					Value: "session",
 				},
 			},
 			Unknown:  true,
@@ -3210,14 +3210,6 @@ func schemaHelpers() []schemaHelper {
 		},
 		{
 			Union: "PlanUpdateContent",
-			Field: "File",
-			New: func() any {
-				v := NewPlanUpdateContentFile(*new(PlanId), *new(string))
-				return &v
-			},
-		},
-		{
-			Union: "PlanUpdateContent",
 			Field: "Markdown",
 			New: func() any {
 				v := NewPlanUpdateContentMarkdown(*new(PlanId), *new(string))
@@ -3537,6 +3529,24 @@ func schemaAbsolutePaths() []schemaAbsolutePath {
 		{
 			Type:     "Diff",
 			Def:      "Diff",
+			File:     "schema.json",
+			Property: "path",
+		},
+		{
+			Type:     "SubagentUpdate",
+			Def:      "SubagentUpdate",
+			File:     "schema.json",
+			Property: "cwd",
+		},
+		{
+			Type:     "SubagentUpdate",
+			Def:      "SubagentUpdate",
+			File:     "schema.json",
+			Property: "additionalDirectories",
+		},
+		{
+			Type:     "PlanMarkdown",
+			Def:      "PlanMarkdown",
 			File:     "schema.json",
 			Property: "path",
 		},

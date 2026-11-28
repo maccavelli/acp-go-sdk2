@@ -493,7 +493,7 @@ func withoutAnnotations(d *Definition, defaults bool) *Definition {
 			withoutAnnotations(e, defaults)
 		}
 	}
-	for _, c := range []*Definition{d.Items, d.AdditionalProperties, d.Not, d.UnevaluatedProperties} {
+	for _, c := range []*Definition{d.Items, d.AdditionalProperties, d.Not, d.UnevaluatedProperties, d.If, d.Then} {
 		withoutAnnotations(c, defaults)
 	}
 	return d
@@ -631,6 +631,9 @@ func deepCopyDefinition(d *Definition) *Definition {
 	copyDef.Minimum = clonePtr(d.Minimum)
 	copyDef.Maximum = clonePtr(d.Maximum)
 	copyDef.MinLength = clonePtr(d.MinLength)
+	copyDef.MinItems = clonePtr(d.MinItems)
+	copyDef.If = deepCopyDefinition(d.If)
+	copyDef.Then = deepCopyDefinition(d.Then)
 	if d.AnyOf != nil {
 		copyDef.AnyOf = make([]*Definition, len(d.AnyOf))
 		for i, v := range d.AnyOf {

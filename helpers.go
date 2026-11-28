@@ -40,8 +40,8 @@ const (
 	elicitationCancel  = "cancel"
 	multiSelectTitled  = "titled"
 	planItems          = "items"
-	planFile           = "file"
 	planMarkdown       = "markdown"
+	toolContentSession = "session"
 
 	sessionUpdateUserMessage         = "user_message_chunk"
 	sessionUpdateAgentMessage        = "agent_message_chunk"
@@ -135,6 +135,17 @@ func ToolTerminalRef(terminalID string) ToolCallContent {
 	return ToolCallContent{Terminal: &ToolCallContentTerminal{
 		TerminalId: TerminalId(terminalID),
 		Type:       blockTypeTerminal,
+	}}
+}
+
+// ToolSessionRef constructs tool-call content that refers to another session,
+// such as a subagent's. Sending it fails with a *CapabilityError unless the
+// client advertised subagents
+// (0059-MADR-promote-stable-subagents-and-plan-operations.md, D5).
+func ToolSessionRef(id SessionId) ToolCallContent {
+	return ToolCallContent{Session: &ToolCallContentSession{
+		SessionId: id,
+		Type:      toolContentSession,
 	}}
 }
 
@@ -293,6 +304,61 @@ func UpdateCompactionSummaryText(id CompactionId, text string) SessionUpdate {
 	return UpdateCompactionSummary(id, TextBlock(text))
 }
 
+// UpdatePlanContent constructs a plan_update update that creates or replaces
+// the identified plan content holds, such as NewPlanUpdateContentMarkdown's.
+// Sending it fails with a *CapabilityError unless the client advertised plan
+// (0059-MADR-promote-stable-subagents-and-plan-operations.md, D6). Meta is set
+// on the returned variant.
+func UpdatePlanContent(content PlanUpdateContent) SessionUpdate {
+	return SessionUpdate{PlanUpdate: &SessionPlanUpdate{
+		Plan:          content,
+		SessionUpdate: sessionUpdatePlanUpdate,
+	}}
+}
+
+// UpdatePlanRemoved constructs a plan_removed update for the plan id.
+// Sending it fails with a *CapabilityError unless the client advertised plan.
+func UpdatePlanRemoved(id PlanId) SessionUpdate {
+	return SessionUpdate{PlanRemoved: &SessionUpdatePlanRemoved{
+		PlanId:        id,
+		SessionUpdate: sessionUpdatePlanRemoved,
+	}}
+}
+
+// UpdateSubagent constructs a subagent_update update about the child session
+// child, with every patch field absent, which leaves them unchanged; set
+// Title, Description, Capabilities, State, Cwd, AdditionalDirectories and
+// Meta on the returned variant. Sending it fails with a *CapabilityError
+// unless the client advertised subagents.
+func UpdateSubagent(child SessionId) SessionUpdate {
+	return SessionUpdate{SubagentUpdate: &SessionSubagentUpdate{
+		SessionId:     child,
+		SessionUpdate: sessionUpdateSubagent,
+	}}
+}
+
+// UpdateSessionMessage constructs a session_message update for the message
+// id, with every patch field absent; set Content, the sender and recipient
+// fields and Meta on the returned variant. Sending it fails with a
+// *CapabilityError unless the client advertised subagents.
+func UpdateSessionMessage(id MessageId) SessionUpdate {
+	return SessionUpdate{SessionMessage: &SessionUpdateSessionMessage{
+		MessageId:     id,
+		SessionUpdate: sessionUpdateSessionMessage,
+	}}
+}
+
+// UpdateSessionMessageChunk constructs a session_message_chunk update that
+// appends content to the message id. Sending it fails with a
+// *CapabilityError unless the client advertised subagents.
+func UpdateSessionMessageChunk(id MessageId, content ContentBlock) SessionUpdate {
+	return SessionUpdate{SessionMessageChunk: &SessionUpdateSessionMessageChunk{
+		Content:       content,
+		MessageId:     id,
+		SessionUpdate: sessionUpdateSessionMessageChunk,
+	}}
+}
+
 // Kind returns the sessionUpdate value of the variant u sends: the first set
 // variant, in the order MarshalJSON checks them, such as "agent_message_chunk"
 // or "notice". With no variant set, it returns the "sessionUpdate" of Unknown,
@@ -369,8 +435,9 @@ func (b ContentBlock) Kind() string {
 }
 
 // Kind returns the type value of the tool-call content c sends, "content",
-// "diff" or "terminal", as ContentBlock.Kind does for a content block
-// (0038-MADR-consumer-helpers-kind-and-agent-refusals.md).
+// "diff", "terminal" or "session", as ContentBlock.Kind does for a content
+// block (0038-MADR-consumer-helpers-kind-and-agent-refusals.md;
+// 0059-MADR-promote-stable-subagents-and-plan-operations.md, D6, for "session").
 func (c ToolCallContent) Kind() string {
 	switch {
 	case c.Content != nil:
@@ -379,6 +446,8 @@ func (c ToolCallContent) Kind() string {
 		return blockTypeDiff
 	case c.Terminal != nil:
 		return blockTypeTerminal
+	case c.Session != nil:
+		return toolContentSession
 	case c.Unknown != nil:
 		return unknownKind(c.Unknown, "type")
 	}
@@ -537,17 +606,16 @@ func (r SetSessionConfigOptionRequest) Kind() string {
 	return ""
 }
 
-// Kind returns the type of the plan content c holds, "items", "file" or
-// "markdown", as ContentBlock.Kind does for a content block. Its type is the
-// unstable schema's, and the one unstable-origin union with Kind, which a
-// consumer reads (0041-MADR-close-the-gaps-the-consumers-wait-on.md, item 10
-// and question 5).
+// Kind returns the type of the plan content c holds, "items" or "markdown",
+// as ContentBlock.Kind does for a content block
+// (0041-MADR-close-the-gaps-the-consumers-wait-on.md, item 10 and question 5).
+// The type is stable since schema 1.34.0, which removed the "file" plan type;
+// a markdown plan's Path names its file
+// (0059-MADR-promote-stable-subagents-and-plan-operations.md).
 func (c PlanUpdateContent) Kind() string {
 	switch {
 	case c.Items != nil:
 		return planItems
-	case c.File != nil:
-		return planFile
 	case c.Markdown != nil:
 		return planMarkdown
 	case c.Unknown != nil:

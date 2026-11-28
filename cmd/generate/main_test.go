@@ -367,11 +367,37 @@ func repositoryFiles(t *testing.T) ([]emit.File, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	unstable, err := renderUnstable(dir, root, meta, schema, prov, &model.ACP)
+	unstable, _, err := renderUnstable(dir, root, meta, schema, prov, &model.ACP)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return append(files, unstable...), root
+}
+
+// TestUnstableSkipsAtThePin pins the values of stable open enums that the
+// committed live unstable schema adds and the generator skips, by the owner's
+// answer "Skip it": exactly SessionConfigOptionCategory's "speed", so a new
+// skip is seen and recorded
+// (0059-MADR-promote-stable-subagents-and-plan-operations.md, D10, row S15).
+func TestUnstableSkipsAtThePin(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(repoRoot, "schema")
+	meta, schema, prov, err := loadSchema(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := rootImportPath(repoRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, skipped, err := renderUnstable(dir, root, meta, schema, prov, &model.ACP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{`SessionConfigOptionCategory: value "speed" skipped (an open enum's unstable value; 0059-MADR Q3)`}
+	if !slices.Equal(skipped, want) {
+		t.Errorf("skipped %q, want %q", skipped, want)
+	}
 }
 
 // TestRootImportPath requires the root's import path to be the module path of
