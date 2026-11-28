@@ -189,7 +189,10 @@ pushed before announcing the release.
 - CI runs the same check on every push and pull request, so an incompatible
   change fails before a release is prepared.
 - An incompatible change to the exported API needs a new major version, `/v2`
-  ([0021-MADR-resolve-issues-4-and-5-before-v1-14-0.md](docs/decisions/0021-MADR-resolve-issues-4-and-5-before-v1-14-0.md)).
+  ([0021-MADR-resolve-issues-4-and-5-before-v1-14-0.md](docs/decisions/0021-MADR-resolve-issues-4-and-5-before-v1-14-0.md)),
+  with one exception: a break that a record accepted and listed, against its base tag, in `scripts/api_breaks.json`
+  (0059-MADR-promote-stable-subagents-and-plan-operations.md, D11). The release carrying it is a minor, and its
+  notes list the break.
 
 ## Additional Notes
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v1.37.0 — 2026-11-28
+
+Release notes: [0060-REPORT-release-notes-v1-37-0.md](docs/reports/0060-REPORT-release-notes-v1-37-0.md).
+
 - **Removed**, an accepted break of the `v1` promise
   ([0059-MADR](docs/decisions/0059-MADR-promote-stable-subagents-and-plan-operations.md), listed for the API gate in
   `scripts/api_breaks.json`): 17 names. The 16 ACP schema 1.34.0's stable shape dropped when it made subagents and

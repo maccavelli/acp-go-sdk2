@@ -353,3 +353,12 @@ Pass 3, as built:
 | both modules, `run-on-host --need windows` | the Windows laptop | 0, 0 (root after the golden fix) |
 | `-promote-stable` rerun; records, markdownlint, disclosure | this Mac | unchanged; 0, 0, 0 |
 
+### Release prep, phase 7 step 3 (2026-11-28)
+
+* Release notes report `docs/reports/0060-REPORT-release-notes-v1-37-0.md` (numbered by `check_records.py --next`),
+  indexed in `docs/README.md`; `make api` on `3d8a796` against `v1.36.0` through `run-heavy`: exit 0, "17 incompatible, 57
+  compatible", "17 of 17 listed break(s) occur, 0 unlisted".
+* `CHANGELOG.md`: `Unreleased` became `v1.37.0 — 2026-11-28`, linked to the report, with a new empty `Unreleased` above.
+* `RELEASING.md`, "Release notes and the API": the `/v2` sentence names the exception, a break listed in
+  `scripts/api_breaks.json` by the record that accepted it (D11).
+* Nothing staged, committed or tagged.

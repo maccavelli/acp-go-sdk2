@@ -179,6 +179,7 @@ This tree holds decisions and observations about the SDK. Guides are not in the 
 | 0058 | PLAN | [Implement 0058: pin golangci-lint v2.15.0](decisions/0058-PLAN-pin-golangci-lint-2-15-0.md); the five pins moved, no finding to fix; approved in advance by the owner's ruling "One short record pair per repository, approved now through CI (Recommended)" | in-progress |
 | 0059 | MADR | [Promote the subagent and plan-operation API to stable, on the newest stable ACP schema](decisions/0059-MADR-promote-stable-subagents-and-plan-operations.md); the owner's request to move what ACP made stable off its experimental markers; pin `1.35.0` ("1.35.0, the newest (Recommended)"), the 16 names the stable schema dropped kept deprecated ("Keep them as deprecated (Recommended)"), the `speed` value skipped ("Skip it"); `-promote-stable` rewrites the manifest | accepted |
 | 0059 | PLAN | [Implement 0059: subagents and plan operations promoted to stable](decisions/0059-PLAN-promote-stable-subagents-and-plan-operations.md); eight phases, re-ground to release; approved 2026-11-28, "Approve; build it (Recommended)" | in-progress |
+| 0060 | REPORT | [Release notes for v1.37.0, against v1.36.0](reports/0060-REPORT-release-notes-v1-37-0.md); schema 1.35.0, subagents and plan operations stable, 17 names removed as the accepted break of 0059 (D11), `make api`: 17 incompatible, 57 compatible; the text of the GitHub release | observed |
 
 ## I want to…
 
