@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: complete
 date: 2026-11-28
 associated-madr: "0059-MADR-promote-stable-subagents-and-plan-operations.md"
 ---
@@ -344,6 +344,7 @@ Pass 3, as built:
 * Missed in the build, caught by the gates: `testdata/encodings.golden` still held `PlanFile`'s two instances; the
   Windows root run failed `TestEncodingsUnchanged`; the golden was rewritten (two lines out, none in) and every gate
   rerun.
+* Correction (2026-11-28): the line above says two `PlanFile` lines left the golden; it was three, found on review.
 
 | Command | Host | Exit |
 | :--- | :--- | :--- |
@@ -362,3 +363,18 @@ Pass 3, as built:
 * `RELEASING.md`, "Release notes and the API": the `/v2` sentence names the exception, a break listed in
   `scripts/api_breaks.json` by the record that accepted it (D11).
 * Nothing staged, committed or tagged.
+
+### Release (2026-11-28)
+
+* Tag `v1.37.0` on `7ca34d7`, pushed.
+* `make api` on the release commit: "17 incompatible, 57 compatible"; "17 of 17 listed break(s) occur, 0 unlisted".
+* GitHub release <https://github.com/maccavelli/acp-go-sdk2/releases/tag/v1.37.0>, body from `tools/release_body.py`
+  (idscan: 0 matches).
+* `tools/watch_ci.py 7ca34d7`: every run success.
+* `tools/publication.py`: 10 of 10 checks hold.
+* `tools/consumer.py v1.37.0`: exit 0.
+* Downstream, still open: magic-cli-remote must move plan reading from the removed `PlanUpdateContentFile`
+  (`plans.go:40-42`, `plans_test.go:103`, `:219`) to `Markdown.Path`, and drop its now-stale SA1019 suppressions. That
+  work is in its own v0.27.0.
+* Close: the record's own condition ("stays `in-progress` until the release") is met, and every Goal item shipped with
+  the tag. Status set to `complete`.
