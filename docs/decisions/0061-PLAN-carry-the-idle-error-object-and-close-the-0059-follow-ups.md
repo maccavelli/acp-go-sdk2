@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: complete
 date: 2026-11-29
 associated-madr: "0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md"
 ---
@@ -457,3 +457,23 @@ then rerun.
 | `make api BASE=v1.37.0` through `run-heavy` | this Mac | 0: "0 incompatible, 3 compatible" |
 | `make check-tools` through `run-heavy` | this Mac | 0 |
 | records, markdownlint, disclosure, idscan, redact dry run on clones (intent-to-add), clean and planted | this Mac | see the hand-back; clean all 0, each plant caught |
+
+### Release execution (2026-11-29)
+
+The owner's word relayed, Phase 6 step 5 ran. The release commit is `0e11912`.
+
+* Tag `v1.38.0`, annotated, on `0e11912`, pushed by the owner.
+* The GitHub release was created by the owner; its body is the extracted text of
+  `docs/reports/0062-REPORT-release-notes-v1-38-0.md`.
+* `watch_ci.py` on `0e11912`: three runs, all completed success (the tag's `validate` matrix on ubuntu-24.04,
+  macos-15 and windows-2025 with Go 1.26.11 and 1.27.4; the two `main` runs, `validate` and `docs`); watch exit 0.
+* `consumer.py v1.38.0`: exit 0 (`go get`, `go mod tidy`, build, run, `go test` and a windows/amd64 build of an
+  external consumer module, all exit 0).
+* `publication.py`: 10 of 10 checks hold (release exists and is not a draft or prerelease; its body is the release
+  text; marked latest; the tag is annotated and names `0e11912`; that commit is on origin's `main`; CI on `main`'s head
+  and on the tag; the proxy serves the `.info` at that commit; `go list -m @latest` gives `v1.38.0`; `go mod download`
+  of the tag with the checksum database on).
+
+Acceptance: every row of the Verification table holds (S1 to S13 tested with their plants, S10 by `make api` "0
+incompatible, 3 compatible", S14 closed by `4fd5628`; S15 to S17 out of scope). `docs/README.md`'s stale 0059 rows
+(S17) stay a follow-up. Status set to `complete`.
