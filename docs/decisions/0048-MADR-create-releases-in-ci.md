@@ -221,3 +221,10 @@ Q2 (a), the gate in both workflows; Q3 (a), fail and change nothing; Q4 (a), no 
   [0037-MADR-align-docs-ci-and-disclosure-gates.md](0037-MADR-align-docs-ci-and-disclosure-gates.md), the filter check and
   `DOC_GATES`.
 * No exported API changes, and no release follows from this record itself.
+
+## Deferred 2026-11-29
+
+The owner ruled on 2026-11-29, on never-started proposals, "Mark deferred with a dated note; keep a short backlog (Recommended)",
+with the option text "Each gets a dated 'deferred' note; ... none is withdrawn." This record is deferred, not withdrawn: it stays
+`status: proposed` because the repository's records tooling (`scripts/check_records.py`) names no `deferred` status. No phase was
+started. Eight releases have been made by hand since it was written, `v1.31.2` to `v1.38.0`. Nothing above changes.

@@ -158,3 +158,10 @@ On the next release the owner asks for, the agent prepares the notes as now, and
   still create the release by hand if the job fails.
 * **Rollback.** Revert phase 2's commit: the workflows lose the jobs and the gate, and releases are made by hand again. Phase 1's
   tools stay usable locally.
+
+## Deferred 2026-11-29
+
+The owner ruled on 2026-11-29, on never-started proposals, "Mark deferred with a dated note; keep a short backlog (Recommended)",
+with the option text "Each gets a dated 'deferred' note; ... none is withdrawn." This plan is deferred, not withdrawn: it stays
+`status: proposed` because the repository's records tooling (`scripts/check_records.py`) names no `deferred` status. No phase was
+started. Eight releases have been made by hand since it was written, `v1.31.2` to `v1.38.0`. Nothing above changes.
