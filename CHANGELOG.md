@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+## v1.38.0 — 2026-11-29
+
+Release notes: [0062-REPORT-release-notes-v1-38-0.md](docs/reports/0062-REPORT-release-notes-v1-38-0.md).
+
+- An idle state carries the failure's error object: `StateUpdateIdle.Error`, the specification's `error` beside
+  `stopReason` `error`, which a `subagent_update` lost before
+  ([0061-MADR](docs/decisions/0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md)). It is decoded
+  only under `error`, as `IdleStateUpdate` decodes it, and sent as set.
+- `StateUpdateIdle.Extra` keeps, as received, the keys an idle state with a stop reason no member names carries, an
+  `error` among them, and sends them back, as the specification asks of a client; under a named stop reason, or with
+  none, they are dropped, as `IdleStateUpdate` drops them.
+- The generator gives a union variant that is an `allOf` of a union with inline members those members' properties,
+  each decoded under its member's discriminator value, and the catch-all's kept keys; it refuses a member it cannot
+  hold (two types for one key, a differing `_meta`, a union after its `allOf`, a member property without
+  `x-deserialize-default-on-error`, one that would become `Extra`, a catch-all over such a union). At schema 1.35.0 it
+  changes `StateUpdateIdle`, and `StateUpdate.UnmarshalJSON`, whose `idle` case decodes the variant from the payload
+  (`json.Unmarshal`) instead of from its folded keys, with the same result for every other key.
+- The generator accepts `minItems` 1 on a property of an inline variant, of a nested inline object and of a union
+  definition, where `Validate` checks it; it still refuses it where nothing checks it. No generated file changes.
+- A non-empty check (`RuleMinItems`) now passes an absent or `null` array where the schema lets it be absent or null,
+  and fails a present empty one, and a `null` or unset array that is required and not nullable; an optional array's
+  `null` passes, as absent, nullable or not. Through `v1.37.0` the generator's check failed
+  every nil array, so an optional array under it was refused when omitted, on send and on receipt. At schema 1.35.0
+  both arrays under the check, `SystemPrompt.content` and `unstable.PromptSuggestion.prompt`, are required and not
+  nullable, so `v1.37.0` refused no ACP message for this, and no generated file changes. An idle state whose
+  `stopReason` is not a string still decodes with no stop reason, error object or kept keys, as in `v1.37.0`.
+
 ## v1.37.0 — 2026-11-28
 
 Release notes: [0060-REPORT-release-notes-v1-37-0.md](docs/reports/0060-REPORT-release-notes-v1-37-0.md).

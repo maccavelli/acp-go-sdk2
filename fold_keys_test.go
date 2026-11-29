@@ -2,6 +2,7 @@ package acp
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -56,6 +57,46 @@ func TestFoldKeysMatchesEncodingJSON(t *testing.T) {
 					t.Errorf("%s: key %q is kept beside %q", in, k, n)
 				}
 			}
+		}
+	}
+}
+
+// TestStateUpdateIdleFoldsKeys requires an idle state's keys read as
+// encoding/json reads a field's name, under case folding: the case picked
+// from the folded stopReason, Error read from ERROR under error, and Extra
+// keeping an undeclared key as received and never a declared one
+// (0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md,
+// D6, row S21).
+func TestStateUpdateIdleFoldsKeys(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name, in  string
+		errorSet  bool
+		wantExtra map[string]string
+	}{
+		{"error in other spellings", `{"State":"idle","STOPREASON":"error","ERROR":{"code":1,"message":"m"}}`, true, nil},
+		{"unknown, kept as received", `{"state":"idle","StopReason":"_x","ERROR":1,"Detail":2}`, false, map[string]string{"ERROR": "1", "Detail": "2"}},
+		{"named, folded", `{"state":"idle","STOPREASON":"end_turn","Detail":1}`, false, nil},
+	} {
+		var su StateUpdate
+		if err := json.Unmarshal([]byte(tt.in), &su); err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		if su.Idle == nil {
+			t.Fatalf("%s: not decoded as idle", tt.name)
+		}
+		if (su.Idle.Error != nil) != tt.errorSet {
+			t.Errorf("%s: Error = %v, want set %v", tt.name, su.Idle.Error, tt.errorSet)
+		}
+		var got map[string]string
+		if su.Idle.Extra != nil {
+			got = map[string]string{}
+			for k, v := range su.Idle.Extra {
+				got[k] = string(v)
+			}
+		}
+		if !reflect.DeepEqual(got, tt.wantExtra) {
+			t.Errorf("%s: Extra = %v, want %v", tt.name, got, tt.wantExtra)
 		}
 	}
 }

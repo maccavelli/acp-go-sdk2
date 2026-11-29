@@ -251,6 +251,11 @@ new field of a stable type is not emitted).
 
 Rows for `not` and `if`/`then` apply only if Q1 picks `1.35.0`.
 
+*(2026-11-29: the `minItems` row's check failed any nil array, an absent optional one too; `PromptSuggestion.prompt` is
+required and not nullable, so nothing changed for it.
+[0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md](0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md),
+D10, passes nil where the array is optional or nullable.)*
+
 ### D5. Protocol-table rules (`model/acp.go`)
 
 * `PatchFields`: `SubagentUpdate.cwd`, `SubagentUpdate.additionalDirectories`, `SessionMessage.senderMessageId`,
@@ -542,3 +547,7 @@ The code review of 0059 came back ready with notes, and the owner allowed a narr
 | S29 | `session` content in `session/request_permission`'s `toolCall` without `subagents` | decided | refused on send, `-32602` on receipt | `TestValueGates` row; plant |
 | S30 | an entry the live unstable schema adds to a stable open enum with no `const` | decided | refused (G15), not skipped | engine case `refuse-unstable-open-enum-keyless-entry`; plant |
 | S31 | `minItems` on a definition or a union variant | decided | refused | model test; plant |
+
+*(2026-11-29: S31 stands; [0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md](0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md),
+D2, accepts `minItems` on a property of an inline variant, a nested inline object or a union definition, where
+`Validate` checks it.)*

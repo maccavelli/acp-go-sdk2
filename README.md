@@ -289,7 +289,12 @@ follow the schema:
   gives the union a catch-all variant, the payload decodes into it (`Other`),
   which keeps the keys it does not declare in its `Extra` field. Otherwise the
   payload is kept as received in the union's `Unknown` field. Either way,
-  encoding sends the payload back unchanged. Two cases are not unknown:
+  encoding sends the payload back unchanged. So does an idle state, whose
+  `StateUpdateIdle` holds `IdleStateUpdate`'s keys: under a `stopReason` no
+  member names, its undeclared keys go in its `Extra`, and under `error` the
+  failure's error object goes in its `Error`
+  ([0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md](docs/decisions/0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md)).
+  Two cases are not unknown:
   - In a union without a catch-all, the name of the variant the schema means
     when the discriminator is absent decodes into that variant. For example,
     `McpServer`'s `"type":"stdio"` and `AuthMethod`'s `"type":"agent"` decode

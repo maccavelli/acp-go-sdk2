@@ -17699,14 +17699,47 @@ type StateUpdateIdle struct {
 	// The _meta property is reserved by ACP for additional metadata.
 	// Implementations MUST NOT make assumptions about values at these keys.
 	// Optional. Omitted and 'null' mean no metadata for this state snapshot.
-	Meta  map[string]any `json:"_meta,omitempty"`
-	State string         `json:"state"`
+	Meta map[string]any `json:"_meta,omitempty"`
+	// The failure, as a JSON-RPC error object.
+	//
+	// Optional. Omitted or 'null' both mean the agent is not reporting failure details.
+	// Agents SHOULD include it.
+	//
+	// UnmarshalJSON sets it only when stopReason is "error", as IdleStateUpdate decodes it;
+	// MarshalJSON writes it as set.
+	Error *Error `json:"error,omitempty"`
+	State string `json:"state"`
 	// Why foreground work stopped. The value selects one of this type's variants, which may add fields of their own.
 	//
 	// Optional. Omitted or 'null' both mean the agent is not reporting a stop reason.
 	//
 	// See protocol docs: [Work state](https://agentclientprotocol.com/protocol/v1/subagents#work-state)
 	StopReason *string `json:"stopReason,omitempty"`
+	// Extra holds, as received, the keys of the payload that its fields other than those a
+	// member of IdleStateUpdate adds do not declare, when stopReason holds a value no member names, as
+	// IdleStateUpdate's catch-all keeps them; the added fields' own keys are among them then.
+	// UnmarshalJSON leaves it nil otherwise. MarshalJSON writes them back.
+	Extra map[string]json.RawMessage `json:"-"`
+}
+
+// MarshalJSON encodes v as the "idle" variant of the StateUpdate schema definition's JSON.
+func (v StateUpdateIdle) MarshalJSON() ([]byte, error) {
+	type Alias StateUpdateIdle
+	a := Alias(v)
+	b, err := json.Marshal(a)
+	if err != nil || len(v.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	for k, x := range v.Extra {
+		if _, ok := m[k]; !ok {
+			m[k] = x
+		}
+	}
+	return json.Marshal(m)
 }
 
 // UnmarshalJSON decodes the "idle" variant of the StateUpdate schema definition's JSON into v.
@@ -17720,11 +17753,13 @@ func (v *StateUpdateIdle) UnmarshalJSON(b []byte) error {
 
 // decodeKeys decodes b, a JSON object whose keys m holds, into v, as UnmarshalJSON
 // does. It may fold the keys of m.
-func (v *StateUpdateIdle) decodeKeys(b []byte, _ map[string]json.RawMessage) error {
+func (v *StateUpdateIdle) decodeKeys(b []byte, m map[string]json.RawMessage) error {
+	foldKeys(b, m, "_meta", "state", "stopReason")
 	type Alias StateUpdateIdle
 	var s struct {
 		Alias
 		Meta       json.RawMessage `json:"_meta"`
+		Error      json.RawMessage `json:"error"`
 		StopReason json.RawMessage `json:"stopReason"`
 	}
 	if err := json.Unmarshal(b, &s); err != nil {
@@ -17732,7 +17767,32 @@ func (v *StateUpdateIdle) decodeKeys(b []byte, _ map[string]json.RawMessage) err
 	}
 	a := s.Alias
 	a.Meta = orZero[map[string]any](s.Meta)
+	a.Error = orZero[*Error](s.Error)
 	a.StopReason = orZero[*string](s.StopReason)
+	_disc, _set := "", false
+	if _raw, _ok := m["stopReason"]; _ok && string(_raw) != "null" {
+		_set = json.Unmarshal(_raw, &_disc) == nil
+	}
+	if !_set || _disc != "error" {
+		a.Error = nil
+	}
+	_keep := _set
+	switch _disc {
+	case "cancelled", "end_turn", "error", "max_tokens", "max_turn_requests", "refusal":
+		_keep = false
+	}
+	if _keep {
+		for _, k := range []string{
+			"_meta",
+			"state",
+			"stopReason",
+		} {
+			delete(m, k)
+		}
+		if len(m) > 0 {
+			a.Extra = m
+		}
+	}
 	*v = StateUpdateIdle(a)
 	return nil
 }
@@ -17933,7 +17993,7 @@ func (u *StateUpdate) UnmarshalJSON(b []byte) error {
 		return nil
 	case "idle":
 		var v StateUpdateIdle
-		if err := v.decodeKeys(b, m); err != nil {
+		if err := json.Unmarshal(b, &v); err != nil {
 			return fmt.Errorf("StateUpdate: state \"idle\": %w", err)
 		}
 		u.Idle = &v
@@ -17978,7 +18038,7 @@ func (u *StateUpdate) UnmarshalJSON(b []byte) error {
 			return nil
 		case "Idle":
 			var v StateUpdateIdle
-			if err := v.decodeKeys(b, m); err != nil {
+			if err := json.Unmarshal(b, &v); err != nil {
 				return fmt.Errorf("StateUpdate: variant Idle: %w", err)
 			}
 			u.Idle = &v

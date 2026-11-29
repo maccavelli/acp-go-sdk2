@@ -386,6 +386,22 @@ one on an object with properties, one beside flattened members, on a union
 with keys of its own, on an inline object property, or on an inline variant
 other than the catch-all, and a property that would take the field `Extra`.
 
+An inline variant that is an `allOf` of one `$ref` to a union with inline
+members, `StateUpdate`'s `idle` over `IdleStateUpdate`, holds those members'
+own properties too (`model.flattenReferencedUnions`, `Inline.Flat`;
+[0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md](decisions/0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md)):
+each is an optional field decoded only when the union's discriminator, read
+under folding, holds the value of a member that declares it (`Error` under
+`error`), and when the union's catch-all keeps its keys the variant has an
+`Extra` that keeps them, as received, only under a value no member names, the
+empty string included, as the union's own decoder does. Such a variant
+decodes from the payload, not from its union's folded map. The model refuses
+a member it cannot hold: two members typing one key differently, a member's
+property the definition declares otherwise (`_meta`), a member that is a union
+after its `allOf` is expanded, a property of a member without a discriminator
+value, an added property the variant declares, and a union with no
+discriminator.
+
 Generated decoders read a key as `encoding/json` reads a struct field's name:
 under Unicode case folding, the last matching key winning (`foldKeys` in
 `types_gen.go`; `unknownKind` reads one key of a raw `Unknown` the same way,
@@ -498,7 +514,12 @@ non-raw property, or one whose description does not state its source, and a
 model test requires every committed property that says so to be named.
 `Validate` checks what the schema states: a
 union has exactly one variant set, a string meets its `minLength`, an array
-with `minItems` 1 holds an item (any other `minItems`, and `if` or `then`,
+with `minItems` 1 holds an item (on a property of a definition, of an inline
+variant or of a nested inline object, the fields `Validate` checks; anywhere
+else, under `not` included, the model refuses `minItems`,
+[0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md](decisions/0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md),
+D2; an optional or nullable array passes nil, absent or `null`, and only a
+required non-nullable one fails it, `Check.AllowNil`, D10; any other `minItems`, and `if` or `then`,
 the model refuses where it builds a type;
 [0059-MADR-promote-stable-subagents-and-plan-operations.md](decisions/0059-MADR-promote-stable-subagents-and-plan-operations.md),
 D4), a number

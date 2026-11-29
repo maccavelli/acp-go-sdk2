@@ -1,0 +1,109 @@
+A union variant that is an allOf of a union whose catch-all keeps nothing,
+here a union with no catch-all, holds the members' properties, each decoded
+only under its member's discriminator value, and keeps no Extra
+(0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md, D1,
+row S37). A gated string is reset to its zero value under another value. The
+meta declares $/cancel_request and the schema its smallest definition, which
+the runtime needs.
+
+-- meta.json --
+{"version": 1, "agentMethods": {}, "clientMethods": {}, "protocolMethods": {"cancel_request": "$/cancel_request"}}
+-- schema.json --
+{"$defs": {
+  "B": {"type": "object", "properties": {"k": {"type": ["string", "null"], "x-deserialize-default-on-error": true}}, "anyOf": [
+    {"type": "object", "properties": {"k": {"const": "a", "type": "string"}, "x": {"type": "string", "x-deserialize-default-on-error": true}}, "required": ["k"]},
+    {"type": "object", "properties": {"k": {"const": "e", "type": "string"}, "err": {"type": ["string", "null"], "x-deserialize-default-on-error": true}}, "required": ["k"]}
+  ]},
+  "S": {"anyOf": [
+    {"type": "object", "allOf": [{"$ref": "#/$defs/B"}], "properties": {"s": {"const": "idle", "type": "string"}}, "required": ["s"]},
+    {"type": "object", "properties": {"s": {"const": "run", "type": "string"}}, "required": ["s"]}
+  ]},
+  "CancelRequestNotification": {"type": "object", "x-side": "protocol", "x-method": "$/cancel_request"}
+}}
+-- want.api --
+type Agent interface{}
+type AgentExperimental interface{}
+type AgentSideConnection struct{conn *Connection; agent Agent}
+type B struct{A *BA "json:\"-\""; E *BE "json:\"-\""; Unknown json.RawMessage "json:\"-\""}
+type BA struct{K string "json:\"k\""; X string "json:\"x,omitempty\""}
+type BE struct{Err *string "json:\"err,omitempty\""; K string "json:\"k\""}
+type CancelRequestNotification struct{}
+type Client interface{}
+type ClientExperimental interface{}
+type ClientSideConnection struct{conn *Connection; client Client}
+func NewAgentSideConnection(agent Agent, peerInput io.Writer, peerOutput io.Reader, opts ...ConnectionOption) *AgentSideConnection
+func NewBA() B
+func NewBE() B
+func NewClientSideConnection(client Client, peerInput io.Writer, peerOutput io.Reader, opts ...ConnectionOption) *ClientSideConnection
+func NewSIdle() S
+func NewSRun() S
+const ProtocolMethodCancelRequest untyped string = "$/cancel_request"
+const ProtocolVersionNumber untyped int = 1
+type S struct{Idle *SIdle "json:\"-\""; Run *SRun "json:\"-\""; Unknown json.RawMessage "json:\"-\""}
+type SIdle struct{Err *string "json:\"err,omitempty\""; K *string "json:\"k,omitempty\""; S string "json:\"s\""; X string "json:\"x,omitempty\""}
+type SRun struct{S string "json:\"s\""}
+func (*AgentSideConnection).Close() error
+func (*AgentSideConnection).Connection() *Connection
+func (*AgentSideConnection).Done() <-chan struct{}
+func (*AgentSideConnection).DroppedNotifications() uint64
+func (*AgentSideConnection).Err() error
+func (*AgentSideConnection).SetLogger(l *slog.Logger)
+func (*AgentSideConnection).Wait() error
+func (B).MarshalJSON() ([]byte, error)
+func (*B).UnmarshalJSON(b []byte) error
+func (*B).Validate() error
+func (*BA).UnmarshalJSON(b []byte) error
+func (*BE).UnmarshalJSON(b []byte) error
+func (*CancelRequestNotification).Validate() error
+func (*ClientSideConnection).Close() error
+func (*ClientSideConnection).Connection() *Connection
+func (*ClientSideConnection).Done() <-chan struct{}
+func (*ClientSideConnection).DroppedNotifications() uint64
+func (*ClientSideConnection).Err() error
+func (*ClientSideConnection).SetLogger(l *slog.Logger)
+func (*ClientSideConnection).Wait() error
+func (S).MarshalJSON() ([]byte, error)
+func (*S).UnmarshalJSON(b []byte) error
+func (*S).Validate() error
+func (*SIdle).UnmarshalJSON(b []byte) error
+-- behaviour_test.go --
+package acp
+
+import (
+	"encoding/json"
+	"reflect"
+	"testing"
+)
+
+// Each member's property is decoded only under that member's value; an
+// unknown value decodes neither, and the struct has no Extra to keep it.
+func TestFlatVariantWithoutExtra(t *testing.T) {
+	if _, ok := reflect.TypeOf(SIdle{}).FieldByName("Extra"); ok {
+		t.Fatal("SIdle has an Extra, want none: B has no catch-all")
+	}
+	boom := "boom"
+	for _, tt := range []struct {
+		in   string
+		x    string
+		err  *string
+	}{
+		{`{"s":"idle","k":"e","err":"boom","x":"v"}`, "", &boom},
+		{`{"s":"idle","k":"a","err":"boom","x":"v"}`, "v", nil},
+		{`{"s":"idle","k":"zz","err":"boom","x":"v"}`, "", nil},
+		{`{"s":"idle","err":"boom","x":"v"}`, "", nil},
+		{`{"s":"idle","k":"e","err":5}`, "", nil},
+	} {
+		var u S
+		if err := json.Unmarshal([]byte(tt.in), &u); err != nil {
+			t.Errorf("%s: %v", tt.in, err)
+			continue
+		}
+		if u.Idle == nil {
+			t.Errorf("%s: not decoded as idle", tt.in)
+			continue
+		}
+		if u.Idle.X != tt.x || !reflect.DeepEqual(u.Idle.Err, tt.err) {
+			t.Errorf("%s: X %q, Err %v; want X %q, Err %v", tt.in, u.Idle.X, u.Idle.Err, tt.x, tt.err)
+		}
+	}
+}

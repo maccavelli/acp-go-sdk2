@@ -315,17 +315,18 @@ func emitObjectSchema(f *goFile, t *model.Type) {
 	for _, ns := range t.NestedStructs {
 		place := fmt.Sprintf("the %q property of %s", ns.Key, defPlace(t))
 		f.comment(withNotice(typeDoc(ns.Name, place, ns.Doc), place, ns.Deprecation)...)
-		emitStruct(f, ns.Name, place, ns.Fields, nil, false, nil, "", ns.Validation)
+		emitStruct(f, ns.Name, place, ns.Fields, nil, false, nil, "", nil, ns.Validation)
 	}
-	emitStruct(f, t.Name, defPlace(t), t.Fields, t.Members, t.KeepExtra, t.KeyOrders, "", t.Validation)
+	emitStruct(f, t.Name, defPlace(t), t.Fields, t.Members, t.KeepExtra, t.KeyOrders, "", nil, t.Validation)
 }
 
 // emitStruct emits type name struct { fields } and the methods its required
 // keys, defaults, fills, flattened members, kept keys, key orders, and
-// validation need; exempt is a required key decoding does not check. place
-// names where the struct's schema sits, for its methods' docs.
+// validation need; exempt is a required key decoding does not check; flat is
+// set on a variant that holds the members of the union it is an allOf of.
+// place names where the struct's schema sits, for its methods' docs.
 func emitStruct(f *goFile, name, place string, fields []*model.Field, members []*model.Member, keepExtra bool, orders []*model.KeyOrder,
-	exempt string, val *model.Validation) {
+	exempt string, flat *model.Flat, val *model.Validation) {
 	var st fieldSet
 	for _, fld := range fields {
 		st.comment(withNotice(fld.Doc, fmt.Sprintf("the %q property of %s", fld.Key, place), fld.Deprecation)...)
@@ -340,7 +341,14 @@ func emitStruct(f *goFile, name, place string, fields []*model.Field, members []
 		st.comment(withNotice(doc, "the "+mb.Field+" member of "+place, mb.Deprecation)...)
 		st.add(structField(mb.Field, star(f.typeName(mb.Type)), "-"))
 	}
-	if keepExtra {
+	switch {
+	case keepExtra && flat != nil:
+		st.comment("Extra holds, as received, the keys of the payload that its fields other than those a",
+			"member of "+flat.Base+" adds do not declare, when "+flat.Disc+" holds a value no member names, as",
+			flat.Base+"'s catch-all keeps them; the added fields' own keys are among them then.",
+			"UnmarshalJSON leaves it nil otherwise. MarshalJSON writes them back.")
+		st.add(structField(extraField, rawMap(f.qual(pkgJSON, "RawMessage")), "-"))
+	case keepExtra:
 		st.comment("Extra holds the keys of the payload this struct does not declare, as received.",
 			"MarshalJSON writes them back.")
 		st.add(structField(extraField, rawMap(f.qual(pkgJSON, "RawMessage")), "-"))
@@ -353,7 +361,7 @@ func emitStruct(f *goFile, name, place string, fields []*model.Field, members []
 	}
 	f.add(typeDecl(name, st.structType(f)))
 	f.line()
-	emitObjectCodec(f, name, place, fields, members, keepExtra, orders, exempt)
+	emitObjectCodec(f, name, place, fields, members, keepExtra, orders, exempt, flat)
 	if val != nil {
 		emitValidate(f, name, place, val)
 	}
@@ -397,6 +405,10 @@ func keyDecoders(m *model.Model) map[string]bool {
 		}
 		for _, vi := range t.Variants {
 			if in := vi.Inline; in != nil && in.Kind == model.InlineStruct {
+				if in.Flat != nil && !in.KeepExtra {
+					out[vi.TypeName] = true
+					continue
+				}
 				add(vi.TypeName, in.Fields, in.Members, in.KeepExtra, nil, in.Exempt)
 			}
 		}
@@ -424,7 +436,7 @@ func decodesKeys(fields []*model.Field, members []*model.Member, keepExtra bool,
 // defaults, lenient fields, optional raw fields, flattened members, or an
 // Extra.
 func emitObjectCodec(f *goFile, name, place string, fields []*model.Field, members []*model.Member, keepExtra bool, orders []*model.KeyOrder,
-	exempt string) {
+	exempt string, flat *model.Flat) {
 	var defaults, fills, lenient, absent []*model.Field
 	var required []string
 	for _, fld := range fields {
@@ -458,8 +470,8 @@ func emitObjectCodec(f *goFile, name, place string, fields []*model.Field, membe
 	// for it, so the errors of a payload that is not an object stay as they
 	// were.
 	injected := slices.DeleteFunc(slices.Clone(defaults), func(fld *model.Field) bool { return fld.Default.Value.Kind == model.ValueZero })
-	if decodesKeys(fields, members, keepExtra, orders, exempt) {
-		emitObjectUnmarshal(f, name, place, fields, injected, lenient, absent, members, required, keepExtra, orders)
+	if decodesKeys(fields, members, keepExtra, orders, exempt) || flat != nil {
+		emitObjectUnmarshal(f, name, place, fields, injected, lenient, absent, members, required, keepExtra, orders, flat)
 	}
 }
 
@@ -554,11 +566,11 @@ func emitObjectMarshal(f *goFile, name, place string, defaults, fills []*model.F
 // keeps a catch-all's undeclared keys. A union that holds the keys already
 // calls decodeKeys itself (0019-PLAN-idioms-performance.md, D2).
 func emitObjectUnmarshal(f *goFile, name, place string, fields, defaults, lenient, absent []*model.Field, members []*model.Member, required []string,
-	keepExtra bool, orders []*model.KeyOrder) {
+	keepExtra bool, orders []*model.KeyOrder, flat *model.Flat) {
 	unmarshal := func(args ...ast.Expr) *ast.CallExpr { return call(f.qual(pkgJSON, "Unmarshal"), args...) }
 	f.uses[helperObjectKeys] = true
 	m := "m"
-	if len(required) == 0 && len(defaults) == 0 && !keepExtra && len(members) == 0 && len(orders) == 0 {
+	if len(required) == 0 && len(defaults) == 0 && !keepExtra && len(members) == 0 && len(orders) == 0 && flat == nil {
 		m = "_"
 	}
 	// The keys read beyond the required ones, which requireKeys folds.
@@ -572,10 +584,19 @@ func emitObjectUnmarshal(f *goFile, name, place string, fields, defaults, lenien
 	for _, o := range orders {
 		more = append(more, o.Key)
 	}
+	// A gated field's key is not folded: under a value no member names, it
+	// is kept in Extra as received
+	// (0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md, D6).
+	gated := gatedFields(flat)
 	if keepExtra {
 		for _, fld := range fields {
-			more = append(more, fld.Key)
+			if !gated[fld.Name] {
+				more = append(more, fld.Key)
+			}
 		}
+	}
+	if flat != nil {
+		more = append(more, flat.Disc)
 	}
 	reads := foldNames(f, name, append(slices.Clone(required), more...))
 	var body []ast.Stmt
@@ -620,16 +641,24 @@ func emitObjectUnmarshal(f *goFile, name, place string, fields, defaults, lenien
 			ifStmt(nil, cond, assign(exprs(dot("a", fld.Name)), valueExpr(f, fld.Default.Value, false))),
 		))
 	}
+	var keep []ast.Stmt
 	if keepExtra {
 		// Keep the keys no field declares.
 		var declared []ast.Expr
 		for _, fld := range fields {
-			declared = append(declared, str(fld.Key))
+			if !gated[fld.Name] {
+				declared = append(declared, str(fld.Key))
+			}
 		}
-		body = append(body,
+		keep = []ast.Stmt{
 			rangeStmt(id("_"), id("k"), composite(sliceOf(id("string")), declared...), exprStmt(call(id("delete"), id("m"), id("k")))),
 			ifStmt(nil, binary(call(id("len"), id("m")), token.GTR, intLit(0)), assign(exprs(dot("a", extraField)), id("m"))),
-		)
+		}
+	}
+	if flat != nil {
+		body = append(body, flatDecode(f, fields, flat, keep)...)
+	} else {
+		body = append(body, keep...)
 	}
 	for _, o := range orders {
 		// The order the keys of the map's object appear in.
@@ -837,7 +866,7 @@ func emitInlineVariant(f *goFile, t *model.Type, vi *model.Variant, dep *model.D
 	f.comment(withNotice(afterFirstParagraph(typeDoc(tname, place, in.Doc), discDoc(t, vi)), place, dep)...)
 	switch in.Kind {
 	case model.InlineStruct:
-		emitStruct(f, tname, place, in.Fields, in.Members, in.KeepExtra, nil, in.Exempt, in.Validation)
+		emitStruct(f, tname, place, in.Fields, in.Members, in.KeepExtra, nil, in.Exempt, in.Flat, in.Validation)
 	case model.InlineNamed:
 		// Non-object title-only variants can still carry payloads (e.g. arrays).
 		f.add(typeDecl(tname, typeAST(f, in.Type)))
@@ -1401,7 +1430,14 @@ func checkStmt(f *goFile, name string, c model.Check) ast.Stmt {
 	if c.Kind == model.CheckNonEmpty {
 		// An array the protocol forbids to be empty, refused both ways
 		// (0054-MADR-adopt-acp-schema-1-31-0-and-client-system-prompts.md, D6).
-		return ifStmt(nil, binary(call(id("len"), field), token.EQL, intLit(0)),
+		// One the schema lets be absent or null passes nil: only a present
+		// empty array fails
+		// (0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md, D10).
+		var cond ast.Expr = binary(call(id("len"), field), token.EQL, intLit(0))
+		if c.AllowNil {
+			cond = binary(binary(dot("v", c.Field), token.NEQ, nilExpr()), token.LAND, cond)
+		}
+		return ifStmt(nil, cond,
 			ret(validationError(f, name, str(c.Key), nil, "RuleMinItems", str(where+": must not be empty"))))
 	}
 	if c.Kind == model.CheckNested {

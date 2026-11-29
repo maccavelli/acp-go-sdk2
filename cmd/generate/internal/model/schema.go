@@ -247,7 +247,7 @@ func checkRefs(schema *load.Schema) error {
 		if err := checkDeprecated(name, schema.Defs[name], placeDefinition); err != nil {
 			return err
 		}
-		if err := checkKeywords(name, schema.Defs[name], placeDefinition, false); err != nil {
+		if err := checkKeywords(name, schema.Defs[name], placeDefinition, false, false); err != nil {
 			return err
 		}
 	}
@@ -265,8 +265,10 @@ var jsonTypes = []string{schemaTypeNull, schemaTypeBoolean, schemaTypeObject, sc
 // object; a bound under items or additionalProperties, at any depth, where
 // Validate checks none; a keyword beside $ref but description, title and
 // deprecated; a definition that is only a $ref; and a type name JSON Schema
-// does not have. inCollection is true under items or additionalProperties.
-func checkKeywords(path string, d *load.Definition, place placement, inCollection bool) error {
+// does not have. inCollection is true under items or additionalProperties;
+// field is true on a property of a node the model builds a struct from (see
+// buildsStruct), whose field Validate checks.
+func checkKeywords(path string, d *load.Definition, place placement, inCollection, field bool) error {
 	if d == nil {
 		return nil
 	}
@@ -284,8 +286,13 @@ func checkKeywords(path string, d *load.Definition, place placement, inCollectio
 		return fmt.Errorf("%s: minItems on an array's items or a map's values is not checked", path)
 	}
 	// Validate checks minItems on a property's field alone
-	// (0059-MADR-promote-stable-subagents-and-plan-operations.md, row S31).
-	if d.MinItems != nil && place != placeProperty {
+	// (0059-MADR-promote-stable-subagents-and-plan-operations.md, row S31): a
+	// property of a definition, of an inline variant, or of an inline object
+	// property, each of which becomes a struct whose fields Validate checks
+	// (0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md,
+	// D2). Anywhere else, under not or unevaluatedProperties included,
+	// nothing checks it.
+	if d.MinItems != nil && !field {
 		return fmt.Errorf("%s: minItems is checked on a property only, not here", path)
 	}
 	// Nothing generated checks a condition: if and then are read so a schema
@@ -314,11 +321,19 @@ func checkKeywords(path string, d *load.Definition, place placement, inCollectio
 	isUnion := len(d.AnyOf) > 0 || len(d.OneOf) > 0
 	for _, c := range subschemas(path, d) {
 		in := inCollection || c.keyword == kwItems || c.keyword == kwAdditional
-		if err := checkKeywords(c.path, c.def, childPlace(place, c.keyword, isUnion), in); err != nil {
+		isField := c.keyword == kwProperties && buildsStruct(d, place)
+		if err := checkKeywords(c.path, c.def, childPlace(place, c.keyword, isUnion), in, isField); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// buildsStruct reports whether the model builds a struct from d at place, as
+// checkTypable types it: a definition, a direct anyOf or oneOf member of a
+// definition, or a property of type object.
+func buildsStruct(d *load.Definition, place placement) bool {
+	return place == placeDefinition || place == placeVariant || (place == placeProperty && primaryType(d) == schemaTypeObject)
 }
 
 // refSiblings names the keywords d has beside its $ref, but the annotations

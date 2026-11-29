@@ -1,0 +1,102 @@
+A property two members of the referenced union declare alike becomes one
+field of the flattened variant, decoded under either member's value and no
+other (0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md,
+D1, row S38). The meta declares $/cancel_request and the schema its smallest
+definition, which the runtime needs.
+
+-- meta.json --
+{"version": 1, "agentMethods": {}, "clientMethods": {}, "protocolMethods": {"cancel_request": "$/cancel_request"}}
+-- schema.json --
+{"$defs": {
+  "B": {"type": "object", "properties": {"k": {"type": ["string", "null"], "x-deserialize-default-on-error": true}}, "anyOf": [
+    {"type": "object", "properties": {"k": {"const": "a", "type": "string"}, "n": {"type": ["integer", "null"], "format": "int64", "x-deserialize-default-on-error": true}}, "required": ["k"]},
+    {"type": "object", "properties": {"k": {"const": "b", "type": "string"}, "n": {"type": ["integer", "null"], "format": "int64", "x-deserialize-default-on-error": true}}, "required": ["k"]},
+    {"type": "object", "properties": {"k": {"const": "c", "type": "string"}}, "required": ["k"]}
+  ]},
+  "S": {"anyOf": [
+    {"type": "object", "allOf": [{"$ref": "#/$defs/B"}], "properties": {"s": {"const": "idle", "type": "string"}}, "required": ["s"]},
+    {"type": "object", "properties": {"s": {"const": "run", "type": "string"}}, "required": ["s"]}
+  ]},
+  "CancelRequestNotification": {"type": "object", "x-side": "protocol", "x-method": "$/cancel_request"}
+}}
+-- want.api --
+type Agent interface{}
+type AgentExperimental interface{}
+type AgentSideConnection struct{conn *Connection; agent Agent}
+type B struct{A *BA "json:\"-\""; B *BB "json:\"-\""; C *BC "json:\"-\""; Unknown json.RawMessage "json:\"-\""}
+type BA struct{K string "json:\"k\""; N *int64 "json:\"n,omitempty\""}
+type BB struct{K string "json:\"k\""; N *int64 "json:\"n,omitempty\""}
+type BC struct{K string "json:\"k\""}
+type CancelRequestNotification struct{}
+type Client interface{}
+type ClientExperimental interface{}
+type ClientSideConnection struct{conn *Connection; client Client}
+func NewAgentSideConnection(agent Agent, peerInput io.Writer, peerOutput io.Reader, opts ...ConnectionOption) *AgentSideConnection
+func NewBA() B
+func NewBB() B
+func NewBC() B
+func NewClientSideConnection(client Client, peerInput io.Writer, peerOutput io.Reader, opts ...ConnectionOption) *ClientSideConnection
+func NewSIdle() S
+func NewSRun() S
+const ProtocolMethodCancelRequest untyped string = "$/cancel_request"
+const ProtocolVersionNumber untyped int = 1
+type S struct{Idle *SIdle "json:\"-\""; Run *SRun "json:\"-\""; Unknown json.RawMessage "json:\"-\""}
+type SIdle struct{K *string "json:\"k,omitempty\""; N *int64 "json:\"n,omitempty\""; S string "json:\"s\""}
+type SRun struct{S string "json:\"s\""}
+func (*AgentSideConnection).Close() error
+func (*AgentSideConnection).Connection() *Connection
+func (*AgentSideConnection).Done() <-chan struct{}
+func (*AgentSideConnection).DroppedNotifications() uint64
+func (*AgentSideConnection).Err() error
+func (*AgentSideConnection).SetLogger(l *slog.Logger)
+func (*AgentSideConnection).Wait() error
+func (B).MarshalJSON() ([]byte, error)
+func (*B).UnmarshalJSON(b []byte) error
+func (*B).Validate() error
+func (*BA).UnmarshalJSON(b []byte) error
+func (*BB).UnmarshalJSON(b []byte) error
+func (*CancelRequestNotification).Validate() error
+func (*ClientSideConnection).Close() error
+func (*ClientSideConnection).Connection() *Connection
+func (*ClientSideConnection).Done() <-chan struct{}
+func (*ClientSideConnection).DroppedNotifications() uint64
+func (*ClientSideConnection).Err() error
+func (*ClientSideConnection).SetLogger(l *slog.Logger)
+func (*ClientSideConnection).Wait() error
+func (S).MarshalJSON() ([]byte, error)
+func (*S).UnmarshalJSON(b []byte) error
+func (*S).Validate() error
+func (*SIdle).UnmarshalJSON(b []byte) error
+-- behaviour_test.go --
+package acp
+
+import (
+	"encoding/json"
+	"testing"
+)
+
+// N is decoded under a and under b, and under no other value.
+func TestFlatVariantMultiValueGate(t *testing.T) {
+	for _, tt := range []struct {
+		in  string
+		set bool
+	}{
+		{`{"s":"idle","k":"a","n":7}`, true},
+		{`{"s":"idle","k":"b","n":7}`, true},
+		{`{"s":"idle","k":"c","n":7}`, false},
+		{`{"s":"idle","n":7}`, false},
+	} {
+		var u S
+		if err := json.Unmarshal([]byte(tt.in), &u); err != nil {
+			t.Errorf("%s: %v", tt.in, err)
+			continue
+		}
+		if u.Idle == nil {
+			t.Errorf("%s: not decoded as idle", tt.in)
+			continue
+		}
+		if got := u.Idle.N != nil && *u.Idle.N == 7; got != tt.set {
+			t.Errorf("%s: N %v, want set %v", tt.in, u.Idle.N, tt.set)
+		}
+	}
+}

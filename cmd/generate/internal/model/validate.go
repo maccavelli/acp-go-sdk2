@@ -77,6 +77,12 @@ type Check struct {
 	// constants, for package unstable, which cannot call acp's known.
 	Required bool
 	Values   []string
+	// AllowNil is true for a CheckNonEmpty of an array the schema lets be
+	// absent or null, an optional or a nullable one: nil passes, and only a
+	// present empty array fails
+	// (0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md,
+	// D10).
+	AllowNil bool
 }
 
 // goRange is the range of each sized Go number type.
@@ -227,7 +233,7 @@ func (m *Model) ownChecks(structs []shape) (map[string][]Check, error) {
 				}
 			}
 			if ruled || f.Facts.MinItems != nil {
-				c = append(c, Check{Kind: CheckNonEmpty, Key: f.Key, Shape: RefSlice})
+				c = append(c, Check{Kind: CheckNonEmpty, Key: f.Key, Shape: RefSlice, AllowNil: !f.Required || includesNull(f.prop)})
 			}
 			closed, err := m.closedEnumCheck(s.name, f)
 			if err != nil {

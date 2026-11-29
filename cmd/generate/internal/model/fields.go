@@ -209,6 +209,38 @@ type Inline struct {
 	// Members are the flattened members of the definition the variant is an
 	// allOf of, when it has them (see Type.Members).
 	Members []*Member
+	// Flat is set on a variant that is an allOf of one $ref to a union whose
+	// members are not all references: Fields holds the members' own
+	// properties too, each decoded only under its member's discriminator
+	// value, and KeepExtra is set when the union's catch-all keeps its keys
+	// (0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md,
+	// D1, D5 to D7).
+	Flat *Flat
+	// base is the union such a variant is an allOf of, which
+	// flattenReferencedUnions reads.
+	base string
+}
+
+// Flat is how a variant holds the members of the union it is an allOf of.
+type Flat struct {
+	// Disc is the union's discriminator key, which the variant declares;
+	// Base is the union.
+	Disc, Base string
+	// Named lists, sorted, the discriminator values the union's members
+	// name: a value outside it, when present and not null, is the
+	// catch-all's, under which the variant keeps its undeclared keys.
+	Named []string
+	// Gates are the fields a member adds, each decoded only when the
+	// discriminator holds one of its values.
+	Gates []*Gate
+}
+
+// Gate is a field of a Flat variant that only some members declare.
+type Gate struct {
+	// Field is the Go field; Values lists, sorted, the discriminator values
+	// of the members that declare its property.
+	Field  string
+	Values []string
 }
 
 // Member is one flattened member of an object: a pointer field of the

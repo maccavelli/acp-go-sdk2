@@ -330,6 +330,11 @@ An agent that prefers to accept an empty array does so with `WithInboundValidati
 for this rule, as it has `AbsolutePaths`. It does not model the schema's `minItems` keyword, which this schema does not
 use here (F4).
 
+*(2026-11-29: the check this rule emits failed any nil array, an absent optional one too; `SystemPrompt.content` is
+required and not nullable, so nothing changed for it.
+[0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md](0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md),
+D10, passes nil where the array is optional or nullable.)*
+
 This record does not extend the rule to `session/prompt`'s `prompt` array (F16). That would change behaviour a released
 SDK already has, and needs a record of its own.
 

@@ -42,6 +42,10 @@ func TestCatchAllExtraKeepsSpelling(t *testing.T) {
 		{"CreateElicitationResponse", "Other", nil, `{"action":"x-other","kept":true}`, "kept", "true"},
 		{"IdleStateUpdate", "Other", nil, `{"stopReason":"x-other","kept":true}`, "kept", "true"},
 		{"StateUpdate", "Other", nil, `{"state":"x-other","kept":true}`, "kept", "true"},
+		// The idle variant keeps IdleStateUpdate's catch-all's keys under a
+		// stop reason no member names
+		// (0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md, D6, row S21).
+		{"StateUpdate", "Idle", nil, `{"state":"idle","stopReason":"_x","Detail":1}`, "Detail", "1"},
 	} {
 		union, ok := types[tt.union]
 		if !ok {

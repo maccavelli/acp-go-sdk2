@@ -417,6 +417,9 @@ func resolve(meta *load.Meta, schema *load.Schema, prov *load.Provenance, proto 
 		m.Types = append(m.Types, t)
 		m.byName[name] = t
 	}
+	if err := m.flattenReferencedUnions(); err != nil {
+		return nil, err
+	}
 	m.dropStructOmitempty()
 	if err := m.resolveAbsolutePaths(r); err != nil {
 		return nil, err
@@ -762,7 +765,7 @@ func keepExtra(t *Type) error {
 		return fmt.Errorf("%s: additionalProperties cannot keep the keys of an object with flattened members", t.Name)
 	}
 	for _, f := range t.Fields {
-		if f.Name == "Extra" {
+		if f.Name == fieldExtra {
 			return fmt.Errorf("%s: property %q becomes field Extra, which additionalProperties needs", t.Name, f.Key)
 		}
 	}
@@ -1183,6 +1186,11 @@ func buildVariant(schema *load.Schema, n *namer, t *Type, owner string, idx int,
 						return nil, err
 					}
 					in.Members = members
+				} else if hasInlineMember(schema.Defs[base]) {
+					// Its members' own properties are not in ev's; the pass
+					// flattenReferencedUnions adds them
+					// (0061-MADR-carry-the-idle-error-object-and-close-the-0059-follow-ups.md, D1).
+					in.base = base
 				}
 			}
 		}
@@ -1377,7 +1385,7 @@ func classifyUnion(schema *load.Schema, t *Type, list []*load.Definition) error 
 				return fmt.Errorf("%s: a catch-all cannot hold the members of %s", owner, base)
 			}
 			for _, f := range vi.Inline.Fields {
-				if f.Name == "Extra" {
+				if f.Name == fieldExtra {
 					return fmt.Errorf("%s: property %q becomes field Extra, which the catch-all needs", owner, f.Key)
 				}
 			}
