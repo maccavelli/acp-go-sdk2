@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: complete
 date: 2026-12-11
 associated-madr: "0063-MADR-pin-go-1-27-5-and-floor-1-26-12.md"
 ---
@@ -213,3 +213,13 @@ Gates, exit 0 each (this macOS machine): `python3 scripts/test_check_go_pins.py`
 --floor 1.26.12 --newest 1.27.5`; `make check-tools`, `make check-records`, `make markdownlint`,
 `make disclosure-check`, `actionlint`. No Go file changed, so no heavy run. Not in scope, recorded as a follow-up for the
 coordinator: running the checker against the real tree from `make check-tools`.
+
+### Phase 2, CI on the owner's push (2026-12-11)
+
+The owner committed the build as `a439e61` and pushed it. CI run 48910935719 on `a439e61` ended `success`, all six jobs
+(`validate` on `ubuntu-24.04`, `macos-15` and `windows-2025`, each at `1.26.12` and `1.27.5`). Each job's setup step
+printed "Successfully set up Go version" and `go version` at its matrix value: `go1.26.12` on the three floor jobs and
+`go1.27.5` on the three newest jobs; both modules' `govulncheck` printed "No vulnerabilities found." in the two Ubuntu
+jobs. The Docs run 48910935255 on the same commit ended `success`. The run was watched with `gh run watch` and read with
+`gh run view --log` (saved in the coordinator's scratch area), not `tools/watch_ci.py`; the evidence is the same run.
+S18 checked; no blocker; no release step (S16). This PLAN is `complete`.
