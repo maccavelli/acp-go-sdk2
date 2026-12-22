@@ -129,13 +129,13 @@ func TestSystemPromptOverrideGated(t *testing.T) {
 	t.Parallel()
 	override := newSessionWith(t, systemPromptJSON(`"override"`, textBlockJSON))
 	checkValueGate(t, valueGate{
-		gatedMethod: gatedMethod{wire: AgentMethodSessionNew, capability: "sessionCapabilities.systemPrompt.mode.override", toAgent: true,
-			params: override, send: fromClient((*ClientSideConnection).NewSession),
-			advertise: func(n *Negotiation, on bool) {
-				n.Response.AgentCapabilities.SessionCapabilities.SystemPrompt = &SessionSystemPromptCapabilities{
-					Mode: when(on, &SessionSystemPromptModeCapabilities{Override: &SessionSystemPromptOverrideCapabilities{}}),
-				}
-			}},
+		wire: AgentMethodSessionNew, capability: "sessionCapabilities.systemPrompt.mode.override", toAgent: true,
+		params: override, send: fromClient((*ClientSideConnection).NewSession),
+		advertise: func(n *Negotiation, on bool) {
+			n.Response.AgentCapabilities.SessionCapabilities.SystemPrompt = &SessionSystemPromptCapabilities{
+				Mode: when(on, &SessionSystemPromptModeCapabilities{Override: &SessionSystemPromptOverrideCapabilities{}}),
+			}
+		},
 		field: "mode", variant: "override",
 	})
 	// A mode object that advertises no override is append only too.

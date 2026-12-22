@@ -17,8 +17,7 @@ Learn more about the protocol itself at <https://agentclientprotocol.com>.
 go get github.com/maccavelli/acp-go-sdk2
 ```
 
-It requires Go 1.26.12 or newer, the `go` line of `go.mod`; CI tests Go 1.26.12
-and 1.27.5.
+It requires Go 1.27.5 or newer, the `go` line of `go.mod`; CI tests Go 1.27.5.
 
 ## Get Started
 
@@ -331,8 +330,6 @@ follow the schema:
   not sent. Formatted with `fmt` (`%v`, `%s`, `fmt.Sprint`), an empty
   `json.RawMessage` prints as `null` under Go 1.27's default build, where it is
   `jsontext.Value` ([golang/go#81050](https://github.com/golang/go/issues/81050)).
-  Under Go 1.26's default build it prints as `[]` with `%v` and `fmt.Sprint`,
-  and as an empty string with `%s`.
   A required raw value, such as a response's `result`, keeps `null`, and so
   does the unstable `UnstableMcpError`'s `data`, whose schema says "explicit
   null is retained": there `nil` is absent, `null` is sent as `null`, and
@@ -395,8 +392,7 @@ write `jsontext.Value` with no conversion. That covers:
 - the raw tool-call options;
 - the generated `Extra` and `Unknown` fields.
 
-That does not hold under Go 1.26, this module's floor, or with
-`GOEXPERIMENT=nojsonv2`. There `json.RawMessage` is a `[]byte` type of its
+That does not hold with `GOEXPERIMENT=nojsonv2`. There `json.RawMessage` is a `[]byte` type of its
 own, and `jsontext` does not exist. The SDK itself stays on `encoding/json`.
 
 Let the SDK encode its own types when it sends them. Encoding them yourself with

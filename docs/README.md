@@ -221,7 +221,7 @@ that adds no new task adds no row here.
 | see what the SDK could add beyond the spec, as last assessed | [0051-REPORT-acp-1-25-0-featureset-coverage-and-three-extensions.md](reports/0051-REPORT-acp-1-25-0-featureset-coverage-and-three-extensions.md) |
 | know why the schema pin is 1.35.0, what it made stable, and which 17 names went | [0059-MADR-promote-stable-subagents-and-plan-operations.md](decisions/0059-MADR-promote-stable-subagents-and-plan-operations.md) |
 | know how a client's system prompt is gated and checked | [0054-MADR-adopt-acp-schema-1-31-0-and-client-system-prompts.md](decisions/0054-MADR-adopt-acp-schema-1-31-0-and-client-system-prompts.md) |
-| know why the SDK needs Go 1.26.12 and is built with go1.27.5 | [0063-MADR-pin-go-1-27-5-and-floor-1-26-12.md](decisions/0063-MADR-pin-go-1-27-5-and-floor-1-26-12.md) |
+| know why the SDK needs Go 1.27.5 and is built with go1.27.5 | [0063-MADR-pin-go-1-27-5-and-floor-1-26-12.md](decisions/0063-MADR-pin-go-1-27-5-and-floor-1-26-12.md) |
 | know why this module is separate from github.com/coder/acp-go-sdk | [0005-MADR-separate-module-from-coder.md](decisions/0005-MADR-separate-module-from-coder.md) |
 | know why the SDK is self-contained and stays on encoding/json v1 | [0007-MADR-self-contained-acp-sdk.md](decisions/0007-MADR-self-contained-acp-sdk.md) |
 | see the encoding/json v1 and v2 measurements behind that | [0008-REPORT-self-contained-sdk-review.md](reports/0008-REPORT-self-contained-sdk-review.md) |

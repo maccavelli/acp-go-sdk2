@@ -2,10 +2,10 @@
 
 ## Unreleased
 
-- The `go` line of both modules moves to `1.26.12` and the `toolchain` line to `go1.27.5`, and CI tests those two
-  versions, because the Go security release of 2026-12-11 fixes three `net/http` advisories (GO-2026-7049, GO-2026-7051,
-  GO-2026-7052) that `govulncheck` reports at go1.26.11
-  ([0063-MADR](docs/decisions/0063-MADR-pin-go-1-27-5-and-floor-1-26-12.md)). A consumer needs Go 1.26.12 or newer.
+- The `go` line of both modules moves to `1.27.5`, the `toolchain` lines go, and CI tests one Go, `1.27.5`. The Go
+  security release of 2026-12-11 fixes three `net/http` advisories (GO-2026-7049, GO-2026-7051, GO-2026-7052) that
+  `govulncheck` reports at go1.26.11, and the process-tree export of the next release needs Go 1.27's standard library
+  ([0063-MADR](docs/decisions/0063-MADR-pin-go-1-27-5-and-floor-1-26-12.md)). A consumer needs Go 1.27.5 or newer.
   `scripts/check_go_pins.py` checks that the pins agree.
 
 ## v1.38.0 — 2026-11-29

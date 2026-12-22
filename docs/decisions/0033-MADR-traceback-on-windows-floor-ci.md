@@ -104,3 +104,11 @@ others' with none, by a script first seen to fail on the logs of a run from befo
   options this record answers.
 * [0024-MADR-go-sdk-best-practices-on-a-go-1-26-9-floor.md](0024-MADR-go-sdk-best-practices-on-a-go-1-26-9-floor.md): the floor job and
   its experiment.
+
+### Note 2026-12-21: the floor job is gone
+
+[0063-MADR-pin-go-1-27-5-and-floor-1-26-12.md](0063-MADR-pin-go-1-27-5-and-floor-1-26-12.md), row G5, drops the older Go from CI's
+matrix: the floor equals the toolchain, `go 1.27.5`, and one Go version runs on three operating systems. The "Windows floor job" this
+record names no longer exists as a separate job. The `traceback: crash` setting stays on the one Windows job, keyed by `os:
+windows-2025` alone, because the crash cause was never attributed (0032's report leaves it open) and keeping it costs nothing. The
+decision above is otherwise unchanged.

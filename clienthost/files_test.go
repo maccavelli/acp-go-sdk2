@@ -226,7 +226,7 @@ func (*fileClient) RequestPermission(context.Context, acp.RequestPermissionReque
 // reads.
 func TestFilesOverConnection(t *testing.T) {
 	t.Parallel()
-	client := &fileClient{Terminals: Terminals{Command: testCommand}, Files: Files{MkdirAll: true}}
+	client := &fileClient{Command: testCommand, MkdirAll: true}
 	t.Cleanup(func() { _ = client.Close() })
 	pair := acptest.Connect(t, &acptest.ScriptAgent{}, client)
 	ctx := t.Context()

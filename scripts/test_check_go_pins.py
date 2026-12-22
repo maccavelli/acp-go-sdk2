@@ -109,5 +109,62 @@ class PinTests(unittest.TestCase):
         self.assertEqual(c.main(["--root", str(d), "--floor", FLOOR, "--newest", NEWEST]), 2)
 
 
+ONE = "1.27.5"
+ONE_ROOT_MOD = f"module example.com/m\n\ngo {ONE}\n"
+ONE_GEN_MOD = f"module example.com/m/cmd/generate\n\ngo {ONE}\n"
+ONE_CI = f"""jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+        go: ['{ONE}']
+        include:
+          # a comment
+          - os: windows-2025
+            traceback: crash
+    runs-on: ${{{{ matrix.os }}}}
+"""
+
+
+class OneVersionTests(unittest.TestCase):
+    """The equal mode: --floor and --newest are the same version (G7)."""
+
+    tree = PinTests.tree
+
+    def one(self, root_mod=ONE_ROOT_MOD, gen_mod=ONE_GEN_MOD, ci=ONE_CI) -> list[str]:
+        return c.check(self.tree(root_mod=root_mod, gen_mod=gen_mod, ci=ci), ONE, ONE)
+
+    def test_one_version_tree_passes(self):
+        self.assertEqual(self.one(), [])
+
+    def test_toolchain_line_left_in(self):
+        got = self.one(root_mod=ONE_ROOT_MOD + f"\ntoolchain go{ONE}\n")
+        self.assertEqual(len(got), 1, got)
+        self.assertTrue(got[0].startswith("toolchain: go.mod "), got)
+        got = self.one(gen_mod=ONE_GEN_MOD + f"\ntoolchain go{ONE}\n")
+        self.assertEqual(len(got), 1, got)
+        self.assertTrue(got[0].startswith("toolchain: cmd/generate/go.mod "), got)
+
+    def test_go_line_differs(self):
+        got = self.one(root_mod=ONE_ROOT_MOD.replace(f"go {ONE}", "go 1.26.12"))
+        self.assertEqual(len(got), 2, got)  # the pin line, and the sweep
+        self.assertTrue(got[0].startswith("go: go.mod "), got)
+
+    def test_matrix_of_two_versions(self):
+        got = self.one(ci=ONE_CI.replace(f"go: ['{ONE}']", f"go: ['1.26.12', '{ONE}']"))
+        self.assertTrue(any(p.startswith("matrix: ") for p in got), got)
+
+    def test_include_entry_names_a_go_version(self):
+        got = self.one(ci=ONE_CI.replace("          - os: windows-2025\n", f"          - os: windows-2025\n            go: '{ONE}'\n"))
+        self.assertEqual(len(got), 1, got)
+        self.assertTrue(got[0].startswith("include: "), got)
+
+    def test_main_exit_codes(self):
+        d = self.tree(root_mod=ONE_ROOT_MOD, gen_mod=ONE_GEN_MOD, ci=ONE_CI)
+        self.assertEqual(c.main(["--root", str(d), "--floor", ONE, "--newest", ONE]), 0)
+        (d / "go.mod").write_text(ONE_ROOT_MOD + f"\ntoolchain go{ONE}\n", encoding="utf-8")
+        self.assertEqual(c.main(["--root", str(d), "--floor", ONE, "--newest", ONE]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

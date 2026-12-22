@@ -3,9 +3,10 @@ the module's tests at the Go version of go.mod's `go` line.
 
 With GOTOOLCHAIN set to that version and the Go caches in the tool's cache
 directory outside the repository (_common.cache_dir), it runs `go version`, `go vet ./...` and `go test -race -count=1
-./...` in both modules, the root's tests with GOEXPERIMENT=goroutineleakprofile,
-as the Makefile's LEAKGUARD_ENV does on 1.26. It fails when `go version` does
-not name that toolchain.
+./...` in both modules. It fails when `go version` does not name that
+toolchain. While the `go` line equals the toolchain, which is Go 1.27.5, it
+repeats the main test runs; it stays for a later floor below the toolchain
+(0063-MADR-pin-go-1-27-5-and-floor-1-26-12.md, G10).
 
 Usage: floor.py [--out DIR]
 """
@@ -52,7 +53,7 @@ def main(argv: list[str]) -> int:
     runs = [
         (root, ["go", "version"], {}),
         (root, ["go", "vet", "./..."], {}),
-        (root, ["go", "test", "-race", "-count=1", "./..."], {"GOEXPERIMENT": "goroutineleakprofile"}),
+        (root, ["go", "test", "-race", "-count=1", "./..."], {}),
         (root / "cmd" / "generate", ["go", "vet", "./..."], {}),
         (root / "cmd" / "generate", ["go", "test", "-race", "-count=1", "./..."], {}),
     ]

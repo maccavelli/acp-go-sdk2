@@ -68,19 +68,10 @@ else
   done < <(git ls-files --cached --others --exclude-standard -- '*.go')
 fi
 
-# On Go 1.26 the root tests' leak guard needs the goroutineleak profile, an
-# experiment there that Go 1.27 rejects, so the tests set it on 1.26 only.
-# golangci-lint, built with Go 1.27, rejects it, so nothing else does
-# (docs/decisions/0024-PLAN-go-1-26-9-floor.md, G5).
+# The tests keep the caller's GOEXPERIMENT. The module's floor is Go 1.27.5,
+# where the goroutineleak profile is on by default and the experiment is
+# refused, so none is set here (docs/decisions/0063-MADR-pin-go-1-27-5-and-floor-1-26-12.md, G9).
 test_experiment="${GOEXPERIMENT:-}"
-case "$(go env GOVERSION)" in
-go1.26*)
-  case ",${test_experiment}," in
-  *,goroutineleakprofile,*) ;;
-  *) test_experiment="${test_experiment:+$test_experiment,}goroutineleakprofile" ;;
-  esac
-  ;;
-esac
 
 failed=0
 fail() {

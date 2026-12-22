@@ -371,7 +371,7 @@ func (*hostClient) RequestPermission(context.Context, acp.RequestPermissionReque
 // another optional method with method-not-found.
 func TestTerminalsOverConnection(t *testing.T) {
 	t.Parallel()
-	client := &hostClient{Terminals: Terminals{Command: testCommand}}
+	client := &hostClient{Command: testCommand}
 	t.Cleanup(func() { _ = client.Close() })
 	pair := acptest.Connect(t, &acptest.ScriptAgent{}, client)
 	ctx := t.Context()

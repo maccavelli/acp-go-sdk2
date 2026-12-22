@@ -1,5 +1,3 @@
 module github.com/maccavelli/acp-go-sdk2/cmd/generate
 
-go 1.26.12
-
-toolchain go1.27.5
+go 1.27.5

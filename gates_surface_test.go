@@ -101,13 +101,13 @@ func unstableGatedMethods() []gatedMethod {
 // it, it is answered -32602 (0049-PLAN-surface-fixes.md, phase 4, S5).
 func TestBooleanSetConfigOptionGated(t *testing.T) {
 	t.Parallel()
-	checkValueGate(t, valueGate{gatedMethod: gatedMethod{wire: AgentMethodSessionSetConfigOption,
+	checkValueGate(t, valueGate{wire: AgentMethodSessionSetConfigOption,
 		capability: "session.configOptions.boolean", toAgent: true,
 		params: decoded[SetSessionConfigOptionRequest](t, `{"sessionId":"s","configId":"c","type":"boolean","value":true}`),
 		send:   fromClient((*ClientSideConnection).SetSessionConfigOption),
 		advertise: func(n *Negotiation, on bool) {
 			n.Request.ClientCapabilities.Session.ConfigOptions.Boolean = when(on, &BooleanConfigOptionCapabilities{})
-		}}, variant: "boolean"})
+		}, variant: "boolean"})
 
 	// A value-id request needs no capability.
 	n := allAdvertised()
@@ -352,12 +352,12 @@ func TestUnstableCapabilitiesGated(t *testing.T) {
 	}
 
 	plan := func(variant, raw string) valueGate {
-		return valueGate{gatedMethod: gatedMethod{wire: ClientMethodSessionUpdate, capability: "plan", notifies: true,
+		return valueGate{wire: ClientMethodSessionUpdate, capability: "plan", notifies: true,
 			params: decoded[SessionNotification](t, `{"sessionId":"s","update":`+raw+`}`),
 			send: func(ctx context.Context, asc *AgentSideConnection, _ *ClientSideConnection, params any) error {
 				return asc.SessionUpdate(ctx, params.(SessionNotification))
 			},
-			advertise: func(n *Negotiation, on bool) { n.Request.ClientCapabilities.Plan = when(on, &PlanCapabilities{}) }}, variant: variant}
+			advertise: func(n *Negotiation, on bool) { n.Request.ClientCapabilities.Plan = when(on, &PlanCapabilities{}) }, variant: variant}
 	}
 	for _, g := range []valueGate{
 		plan("plan_update", `{"sessionUpdate":"plan_update","plan":{"type":"markdown","planId":"p","content":"x"}}`),

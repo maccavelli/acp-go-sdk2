@@ -50,30 +50,24 @@ jobs:
   validate:
     strategy:
       fail-fast: false
-      # The floor, the go line of go.mod, and the version the toolchain line
-      # prefers (0024-PLAN-go-1-26-9-floor.md, G7). On Go 1.26 the root tests'
-      # leak guard needs the goroutineleak profile, an experiment there that
-      # Go 1.27 rejects.
+      # One Go, the go line of go.mod, which is the floor and the newest at
+      # once (0063-MADR-pin-go-1-27-5-and-floor-1-26-12.md, G4). On it the
+      # goroutineleak profile is on by default, so no experiment is set.
       matrix:
         os: [ubuntu-24.04, macos-15, windows-2025]
-        go: ['1.26.12', '1.27.5']
+        go: ['1.27.5']
         include:
-          - go: '1.26.12'
-            floor: true
-            experiment: goroutineleakprofile
-          # The Windows floor job alone: its next crash prints every goroutine's
+          # The Windows job alone: its next crash prints every goroutine's
           # stack (0032-REPORT-windows-floor-runtime-crashes.md,
           # 0033-MADR-traceback-on-windows-floor-ci.md).
           - os: windows-2025
-            go: '1.26.12'
             traceback: crash
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
       # Each job runs the version it installed, never one go.mod selects.
       GOTOOLCHAIN: local
-      GOEXPERIMENT: ${{ matrix.experiment }}
-      # Empty, the default, on every job but the Windows floor job.
+      # Empty, the default, on every job but the Windows job.
       GOTRACEBACK: ${{ matrix.traceback }}
     steps:
       # The job that runs the API gate fetches every commit and tag: the gate
@@ -81,28 +75,23 @@ jobs:
       # step 8). The others need the commit alone.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: ${{ (runner.os == 'Linux' && !matrix.floor) && '0' || '1' }}
+          fetch-depth: ${{ runner.os == 'Linux' && '0' || '1' }}
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version: ${{ matrix.go }}
-      - name: the floor is the go line
-        if: matrix.floor && runner.os == 'Linux'
+      # The installed Go is the go line of both modules, and neither module
+      # has a toolchain line, so the matrix and the lines cannot drift apart
+      # (0063-MADR-pin-go-1-27-5-and-floor-1-26-12.md, G6).
+      - name: the go line is the installed Go
+        if: runner.os == 'Linux'
         run: |
           set -euo pipefail
           test "$(go version | cut -d' ' -f3)" = "go${{ matrix.go }}"
           test "$(go list -m -f '{{.GoVersion}}')" = "${{ matrix.go }}"
           ( cd cmd/generate && test "$(go list -m -f '{{.GoVersion}}')" = "${{ matrix.go }}" )
-      # The newest job runs the version both toolchain lines name, so the
-      # matrix and the lines cannot drift apart
-      # (0028-PLAN-pin-go-1-27-3-and-floor-1-26-10.md).
-      - name: the newest is the toolchain line
-        if: "!matrix.floor && runner.os == 'Linux'"
-        run: |
-          set -euo pipefail
-          test "$(go version | cut -d' ' -f3)" = "go${{ matrix.go }}"
-          test "$(sed -n 's/^toolchain //p' go.mod)" = "go${{ matrix.go }}"
-          test "$(sed -n 's/^toolchain //p' cmd/generate/go.mod)" = "go${{ matrix.go }}"
+          test -z "$(sed -n 's/^toolchain //p' go.mod)"
+          test -z "$(sed -n 's/^toolchain //p' cmd/generate/go.mod)"
       - run: go mod download
       # The gated packages' exported API, the root's, agentproc's, acptest's
       # and clienthost's, against the newest v1 tag, by apidiff: an
@@ -112,14 +101,14 @@ jobs:
       # tag, which compares the tree with itself
       # (0024-PLAN-api-gate-and-deprecation.md, step 8).
       - name: API compatibility (apidiff)
-        if: runner.os == 'Linux' && !matrix.floor
+        if: runner.os == 'Linux'
         run: make api
       - run: go test -shuffle=on ./...
       - name: test generator module
         working-directory: cmd/generate
         run: go test -shuffle=on ./...
       - run: go build ./example/...
-      # On the Linux and Windows jobs, at both versions. On Windows -race needs
+      # On the Linux and Windows jobs. On Windows -race needs
       # cgo and a C compiler on PATH, the image's MinGW-w64 gcc, and the step is
       # bash, Git for Windows' (0034-MADR-race-detector-on-windows-ci.md,
       # 0032-REPORT-windows-floor-runtime-crashes.md).
@@ -131,10 +120,9 @@ jobs:
           go test -race -shuffle=on ./...
           ( cd cmd/generate && go test -race -shuffle=on ./... )
       # encoding/json backed by v1 rather than v2, so a difference between the
-      # two codecs fails the build (0011-PLAN-engine-tests.md, D7). Go 1.26's
-      # default build already uses v1, and its jobs test it.
+      # two codecs fails the build (0011-PLAN-engine-tests.md, D7).
       - name: root tests with GOEXPERIMENT=nojsonv2
-        if: runner.os == 'Linux' && !matrix.floor
+        if: runner.os == 'Linux'
         env:
           GOEXPERIMENT: nojsonv2
         run: go test -shuffle=on ./...
@@ -145,7 +133,7 @@ jobs:
           go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
           ( cd cmd/generate && go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./... )
       - name: vet, gofmt, tidy, lint
-        if: runner.os == 'Linux' && !matrix.floor
+        if: runner.os == 'Linux'
         run: |
           set -euo pipefail
           go vet ./...
@@ -158,7 +146,7 @@ jobs:
       # The documentation gates are the Makefile's targets, so the pins live in
       # one place (0037-PLAN-align-docs-ci-and-disclosure-gates.md).
       - name: markdownlint, actionlint, records, disclosure, tools
-        if: runner.os == 'Linux' && !matrix.floor
+        if: runner.os == 'Linux'
         run: |
           set -euo pipefail
           make markdownlint

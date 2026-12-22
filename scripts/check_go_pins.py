@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Check that the Go pins agree (0063-PLAN-pin-go-1-27-5-and-floor-1-26-12.md, phase 1).
+"""Check that the Go pins agree (0063-PLAN-pin-go-1-27-5-and-floor-1-26-12.md, phases 1 and 3).
 
-It reads go.mod, cmd/generate/go.mod and .github/workflows/ci.yml and requires:
+It reads go.mod, cmd/generate/go.mod and .github/workflows/ci.yml. With --floor
+and --newest different it requires:
 
   go        the `go` line of both modules equals --floor
   toolchain the `toolchain` line of both modules equals go<--newest>
@@ -11,6 +12,15 @@ It reads go.mod, cmd/generate/go.mod and .github/workflows/ci.yml and requires:
             --floor, and there is at least one
   sweep     no other Go version token, `go 1.X.Y` or `go1.X.Y`, appears in
             those three files (a stray `GOTOOLCHAIN=go1.27.4`, say)
+
+With --floor equal to --newest (one version that is both; the amendment of
+2026-12-19 to the 0063 MADR, rows G2 to G7) it requires:
+
+  go        the `go` line of both modules equals that version
+  toolchain neither module has a `toolchain` line
+  matrix    the CI matrix line lists exactly that version
+  include   no `include` entry names a go version
+  sweep     as above
 
 It prints one line per failure and reads no network and runs no Go.
 
@@ -53,7 +63,10 @@ def check_modules(root: Path, floor: str, newest: str) -> list[str]:
         if go != floor:
             problems.append(f"go: {rel} has go line {go!r}, want {floor!r}")
         tc = _directive(text, "toolchain")
-        if tc != f"go{newest}":
+        if floor == newest:
+            if tc is not None:
+                problems.append(f"toolchain: {rel} has toolchain line {tc!r}, want none")
+        elif tc != f"go{newest}":
             problems.append(f"toolchain: {rel} has toolchain line {tc!r}, want 'go{newest}'")
     return problems
 
@@ -83,8 +96,14 @@ def check_workflow(root: Path, floor: str, newest: str) -> list[str]:
             matrix.append([_unquote(x) for x in m.group("items").split(",") if x.strip()])
     if len(matrix) != 1:
         problems.append(f"matrix: {WORKFLOW} has {len(matrix)} `go: [...]` lines, want 1")
-    elif matrix[0] != [floor, newest]:
-        problems.append(f"matrix: {WORKFLOW} lists {matrix[0]!r}, want {[floor, newest]!r}")
+    else:
+        want = [floor] if floor == newest else [floor, newest]
+        if matrix[0] != want:
+            problems.append(f"matrix: {WORKFLOW} lists {matrix[0]!r}, want {want!r}")
+    if floor == newest:
+        for v in includes:
+            problems.append(f"include: {WORKFLOW} include entry names go {v!r}, want none")
+        return problems
     if not includes:
         problems.append(f"include: {WORKFLOW} has no include entry naming a go version")
     for v in includes:
