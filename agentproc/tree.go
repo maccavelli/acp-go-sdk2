@@ -3,6 +3,8 @@ package agentproc
 import (
 	"errors"
 	"os/exec"
+	"strconv"
+	"time"
 
 	"github.com/maccavelli/acp-go-sdk2/proctree"
 )
@@ -25,3 +27,53 @@ func prepare(cmd *exec.Cmd) error {
 	proctree.SetDeathSignal(cmd)
 	return nil
 }
+
+// procTree is what a child agent uses of its *proctree.Tree, so that a test
+// can stand in a tree of its own
+// (0064-MADR-export-the-process-tree-and-supervisor.md, X1b, the owner's
+// ruling D-A).
+type procTree interface {
+	Exit() <-chan struct{}
+	Reaped() <-chan struct{}
+	Terminate() error
+	Kill() error
+	End(grace time.Duration) proctree.Report
+	Release()
+}
+
+// watchTree is proctree.Watch with WithBreakaway, which keeps the agent's
+// job allowing breakaway (0030-MADR-record-initialize-on-arrival.md, the
+// amendment of 2026-10-21, W3 and W4), and which Start calls once the agent
+// has started; a test replaces it, with one that fails, so that Start's
+// abandonment runs (0049-PLAN-tooling-fixes.md, phase 5, F-C), or with a
+// tree of its own (0064-MADR X1b).
+var watchTree = func(cmd *exec.Cmd) (procTree, error) {
+	t, err := proctree.Watch(cmd, proctree.WithBreakaway())
+	if err != nil {
+		return nil, err
+	}
+	return t, nil
+}
+
+// reportError is the agent's error from its tree's report: the reap's error,
+// or, when the reap went on off the call because a process of the agent's
+// survived SIGKILL, an error made from the agent's own status, worded as
+// os.ProcessState words it, which is not an *exec.ExitError
+// (0064-MADR X1b); nil for an exit of status 0.
+func reportError(r proctree.Report) error {
+	if r.Err != nil || r.Status == nil {
+		return r.Err
+	}
+	switch s := *r.Status; {
+	case !s.Exited:
+		return &statusError{text: "signal: " + s.Signal.String()}
+	case s.Code != 0:
+		return &statusError{text: "exit status " + strconv.Itoa(s.Code)}
+	}
+	return nil
+}
+
+// statusError is an agent's status, when its reap went on off the call.
+type statusError struct{ text string }
+
+func (e *statusError) Error() string { return e.text }

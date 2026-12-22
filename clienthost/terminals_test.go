@@ -3,11 +3,13 @@ package clienthost
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -215,6 +217,177 @@ func TestTerminalEndsTree(t *testing.T) {
 				t.Errorf("the command's grandchild still runs after %s", name)
 			}
 		})
+	}
+}
+
+// shTerminals is a Terminals whose every command is /bin/sh running script,
+// with stdin, when not nil, as its standard input and fd3 as its file
+// descriptor 3; it is closed when the test ends.
+func shTerminals(t *testing.T, script string, stdin, fd3 *os.File) *Terminals {
+	t.Helper()
+	terms := &Terminals{Command: func(context.Context, acp.CreateTerminalRequest) (*exec.Cmd, error) {
+		cmd := exec.Command("/bin/sh", "-c", script)
+		if stdin != nil {
+			cmd.Stdin = stdin
+		}
+		if fd3 != nil {
+			cmd.ExtraFiles = []*os.File{fd3}
+		}
+		return cmd, nil
+	}}
+	t.Cleanup(func() { _ = terms.Close() })
+	return terms
+}
+
+// leftover is a terminal command's script: a member of its group that
+// ignores SIGTERM and holds file descriptor 3, then what the command does
+// itself.
+func leftover(then string) string {
+	return `trap '' TERM; sleep 600 </dev/null >/dev/null 2>&1 & ` + then
+}
+
+// pipe is an os.Pipe closed when the test ends.
+func pipe(t *testing.T) (r, w *os.File) {
+	t.Helper()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close(); _ = w.Close() })
+	return r, w
+}
+
+// ended reports whether every holder of the pipe's writing end has ended:
+// the read returns end of file. It is read once the terminal's exit is
+// recorded, after End, whose SIGKILL and wait leave no live member; a
+// leftover End did not end holds the read for its ten minutes, and the test
+// fails at go test -timeout.
+func ended(t *testing.T, r *os.File) bool {
+	t.Helper()
+	n, err := io.Copy(io.Discard, r)
+	return n == 0 && err == nil
+}
+
+// TestTerminalLeftoverIgnoringTermDies requires a member of the command's
+// group that ignores SIGTERM to end when the command exits of itself: End,
+// at the command's exit, ends what is left of its tree
+// (0064-MADR-export-the-process-tree-and-supervisor.md, X1).
+func TestTerminalLeftoverIgnoringTermDies(t *testing.T) {
+	t.Parallel()
+	if !proctree.HasGroups {
+		t.Skip("a process group's leftover: Unix")
+	}
+	r, w := pipe(t)
+	terms := shTerminals(t, leftover("exit 0"), nil, w)
+	id := create(t, terms, "sh", nil)
+	_ = w.Close()
+	exit := waitExit(t, terms, id)
+	if exit.ExitCode == nil || *exit.ExitCode != 0 {
+		t.Errorf("[X1] WaitForTerminalExit = %+v, want exit code 0", exit)
+	}
+	if !ended(t, r) {
+		t.Error("[X1] the command's leftover, which ignores SIGTERM, still runs after the command's exit")
+	}
+}
+
+// TestKillTerminalNotBlockedByEnd requires terminal/kill to return while End
+// runs at the command's exit, since End runs outside the terminal's lock: a
+// recording hook holds End in its grace while KillTerminal is called
+// (0064-MADR L8). It is not parallel: it sets proctree's process-wide hook.
+func TestKillTerminalNotBlockedByEnd(t *testing.T) {
+	if !proctree.HasGroups {
+		t.Skip("a grace to hold End in: Unix")
+	}
+	in, inW := pipe(t)
+	terms := shTerminals(t, "read x; "+leftover("exit 0"), in, nil)
+	var mu sync.Mutex
+	pid := 0
+	held, hold := make(chan struct{}, 1), make(chan struct{})
+	var once sync.Once
+	t.Cleanup(proctree.SetHook(func(e proctree.Event) {
+		mu.Lock()
+		p := pid
+		mu.Unlock()
+		if p != 0 && e.Pid == p && e.Op == "grace" {
+			held <- struct{}{}
+			<-hold
+		}
+	}))
+	t.Cleanup(func() { once.Do(func() { close(hold) }) })
+	id := create(t, terms, "sh", nil)
+	term, err := terms.get(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	pid = term.cmd.Process.Pid
+	mu.Unlock()
+	if _, err := inW.WriteString("go\n"); err != nil {
+		t.Fatal(err)
+	}
+	<-held
+	// A KillTerminal held by End fails at go test -timeout.
+	if _, err := terms.KillTerminal(t.Context(), acp.KillTerminalRequest{SessionId: "s", TerminalId: id}); err != nil {
+		t.Errorf("[L8] KillTerminal during End = %v, want nil: the command has exited", err)
+	}
+	once.Do(func() { close(hold) })
+	if exit := waitExit(t, terms, id); exit.ExitCode == nil || *exit.ExitCode != 0 {
+		t.Errorf("[L8] WaitForTerminalExit = %+v, want exit code 0", exit)
+	}
+}
+
+// survivorTree stands for a tree with a member that survives SIGKILL: its
+// End returns the command's exit status 3 with a survivor named, and its
+// Reaped stays open until the test ends, when the real tree's End reaps the
+// command.
+type survivorTree struct {
+	procTree
+	reaped chan struct{}
+}
+
+func (s *survivorTree) End(time.Duration) proctree.Report {
+	return proctree.Report{Status: &proctree.WaitStatus{Code: 3, Exited: true}, Survivors: []int{1 << 30}}
+}
+
+func (s *survivorTree) Reaped() <-chan struct{} { return s.reaped }
+
+func (*survivorTree) Release() {}
+
+// TestTerminalExitWithSurvivor requires the terminal's exit to be recorded
+// when End returns, its exit code the command's own from the report, while a
+// survivor of SIGKILL keeps the reap off the call and Reaped open (0064-MADR
+// X1b). It is not parallel: it replaces watchTree.
+func TestTerminalExitWithSurvivor(t *testing.T) {
+	if !proctree.HasGroups {
+		t.Skip("a survivor of SIGKILL: Unix")
+	}
+	old := watchTree
+	t.Cleanup(func() { watchTree = old })
+	var fake *survivorTree
+	watchTree = func(cmd *exec.Cmd) (procTree, error) {
+		tr, err := old(cmd)
+		if err != nil {
+			return nil, err
+		}
+		fake = &survivorTree{procTree: tr, reaped: make(chan struct{})}
+		t.Cleanup(func() {
+			tr.End(0)
+			tr.Release()
+			close(fake.reaped)
+		})
+		return fake, nil
+	}
+	terms := shTerminals(t, "exit 3", nil, nil)
+	id := create(t, terms, "sh", nil)
+	// An exit recorded only at the reap fails at go test -timeout.
+	exit, err := terms.WaitForTerminalExit(t.Context(), acp.WaitForTerminalExitRequest{SessionId: "s", TerminalId: id})
+	if err != nil || exit.ExitCode == nil || *exit.ExitCode != 3 || exit.Signal != nil {
+		t.Errorf("[X1b] WaitForTerminalExit = %+v, %v; want the command's own exit code 3", exit, err)
+	}
+	select {
+	case <-fake.Reaped():
+		t.Error("[X1b] Reaped closed: the survivor proves nothing")
+	default:
 	}
 }
 

@@ -229,10 +229,34 @@ func (t *Terminals) get(id acp.TerminalId) (*terminal, error) {
 	return nil, acp.NewResourceNotFound(string(id))
 }
 
+// procTree is what a terminal uses of its *proctree.Tree, so that a test can
+// stand in a tree of its own
+// (0064-MADR-export-the-process-tree-and-supervisor.md, X1b, the owner's
+// ruling D-A).
+type procTree interface {
+	Exit() <-chan struct{}
+	Reaped() <-chan struct{}
+	Terminate() error
+	Kill() error
+	End(grace time.Duration) proctree.Report
+	Release()
+}
+
+// watchTree is proctree.Watch with WithBreakaway, which keeps the terminal's
+// job allowing breakaway as before (0064-MADR L7); a test replaces it with a
+// tree of its own (X1b).
+var watchTree = func(cmd *exec.Cmd) (procTree, error) {
+	t, err := proctree.Watch(cmd, proctree.WithBreakaway())
+	if err != nil {
+		return nil, err
+	}
+	return t, nil
+}
+
 // terminal is one command, its process tree, and its output.
 type terminal struct {
 	cmd  *exec.Cmd
-	tree *proctree.Tree
+	tree procTree
 	pipe *os.File // the read end of the command's output
 	out  *tailbuf.Buffer
 
@@ -247,7 +271,7 @@ type terminal struct {
 }
 
 // start starts cmd, which proctree.Prepare has readied, with its output to a
-// pipe the terminal reads, and attaches its process tree.
+// pipe the terminal reads, and watches its process tree.
 func start(cmd *exec.Cmd, limit int) (*terminal, error) {
 	r, w, err := os.Pipe()
 	if err != nil {
@@ -259,14 +283,17 @@ func start(cmd *exec.Cmd, limit int) (*terminal, error) {
 	}
 	// The command holds its own end now.
 	werr := w.Close()
-	tree, err := proctree.Attach(cmd)
-	if err == nil {
-		err = werr
-	}
+	tree, err := watchTree(cmd)
 	if err != nil {
 		_ = cmd.Process.Kill() //nolint:errcheck // it may have exited; Wait reaps it either way.
 		_ = cmd.Wait()         //nolint:errcheck // its exit is not why the create failed.
 		return nil, errors.Join(fmt.Errorf("clienthost: %w", err), r.Close())
+	}
+	if werr != nil {
+		_ = tree.Kill() //nolint:errcheck // End below reaps it either way.
+		_ = tree.End(0) // the reap; its exit is not why the create failed.
+		tree.Release()
+		return nil, errors.Join(fmt.Errorf("clienthost: %w", werr), r.Close())
 	}
 	term := &terminal{cmd: cmd, tree: tree, pipe: r, out: &tailbuf.Buffer{Limit: limit}, read: make(chan struct{}),
 		done: make(chan struct{})}
@@ -281,14 +308,20 @@ func (term *terminal) readOutput() {
 	_, _ = io.Copy(term.out, term.pipe) //nolint:errcheck // the end of the output, or its pipe closed by release.
 }
 
-// wait reaps the command, ends what is left of its process tree, and waits
-// up to exitDrain for the rest of its output before it records the exit.
+// wait waits for the command's exit, marks the terminal ended under mu, so
+// that kill sends nothing from then on, and then, outside mu, so that a kill
+// is never held by it (0064-MADR-export-the-process-tree-and-supervisor.md,
+// L8), ends what is left of its process tree and reaps it (X1). It waits up
+// to exitDrain for the rest of its output before it records the exit. With a
+// process that survives SIGKILL the reap goes on off the call, and the exit
+// recorded is the command's own status from the tree's report (X1b).
 func (term *terminal) wait() {
-	err := term.cmd.Wait()
+	<-term.tree.Exit()
 	term.mu.Lock()
 	term.ended = true
-	term.tree.End()
 	term.mu.Unlock()
+	r := term.tree.End(0)
+	term.tree.Release()
 	t := time.NewTimer(exitDrain)
 	defer t.Stop()
 	select {
@@ -296,7 +329,12 @@ func (term *terminal) wait() {
 	case <-t.C:
 	}
 	var ee *exec.ExitError
-	if err == nil || errors.As(err, &ee) {
+	switch {
+	case len(r.Survivors) > 0: // the reap goes on off the call: ProcessState is not the terminal's to read
+		if r.Status != nil {
+			term.status = waitStatus(*r.Status)
+		}
+	case r.Err == nil || errors.As(r.Err, &ee):
 		term.status = exitStatus(term.cmd.ProcessState)
 	}
 	close(term.done)

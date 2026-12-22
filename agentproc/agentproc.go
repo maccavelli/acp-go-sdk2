@@ -19,7 +19,6 @@ import (
 	"time"
 
 	acp "github.com/maccavelli/acp-go-sdk2"
-	"github.com/maccavelli/acp-go-sdk2/proctree"
 )
 
 // defaultGrace is how long each step of Close waits for the agent when
@@ -174,9 +173,11 @@ type Process struct {
 // starts a session of its own is outside the process group on Unix: what
 // ends the job or the group does not end it, and it is the agent's to end.
 // Start starts the agent from a goroutine
-// locked to its OS thread until the agent is reaped, since Linux sends a
+// locked to its OS thread until the agent has exited, since Linux sends a
 // Pdeathsig when the thread that started the child ends
-// (0029-MADR-unix-client-death-pdeathsig.md). When
+// (0029-MADR-unix-client-death-pdeathsig.md), and a Pdeathsig has nothing
+// left to act on once the agent has exited
+// (0064-MADR-export-the-process-tree-and-supervisor.md, X1b). When
 // Cmd.WaitDelay is zero, Start sets it to half the grace, so that an agent
 // that exits within it is seen to exit even while a process it started
 // holds a Stderr writer that is not a file. Start refuses, starting
@@ -184,9 +185,14 @@ type Process struct {
 // Stdout is set.
 //
 // The process and the connection are tied. When the agent exits, what is
-// left of its process group or job is killed, and the connection is closed once it
-// has read to the end of the agent's output, or after the grace. When the
-// connection ends first, the agent is stopped as Close stops it.
+// left of its process group is sent SIGTERM and SIGCONT and then, at once,
+// SIGKILL, or its job is ended, before the agent is reaped
+// (0064-MADR-export-the-process-tree-and-supervisor.md, X1), and the
+// connection is closed once it has read to the end of the agent's output, or
+// after the grace. A process of the agent's that survives SIGKILL holds
+// neither Wait nor Close: they return with the agent's own status, and the
+// agent is reaped once that process is gone (X1b). When the connection ends
+// first, the agent is stopped as Close stops it.
 func (c *Command) Start(client acp.Client) (*Process, error) {
 	cmd := c.Cmd
 	switch {
@@ -246,7 +252,7 @@ func (c *Command) Start(client acp.Client) (*Process, error) {
 	if err := errors.Join(inR.Close(), outW.Close()); err != nil {
 		return nil, p.abandon(proceed, err, inW, outR)
 	}
-	t, err := attachTree(cmd)
+	t, err := watchTree(cmd)
 	if err != nil {
 		return nil, p.abandon(proceed, err, inW, outR)
 	}
@@ -261,19 +267,29 @@ func (c *Command) Start(client acp.Client) (*Process, error) {
 	return p, nil
 }
 
-// run starts the agent and then waits for it, on one goroutine locked to
-// its OS thread for the agent's life: on Linux the kernel sends a Pdeathsig
-// when the thread that started the child ends, which can be long before the
-// process ends (0029-MADR-unix-client-death-pdeathsig.md, D12 to D14). It
-// reports Cmd.Start's error on started; then, as proceed says, it watches
-// the agent, or kills it and reaps it.
+// run starts the agent and then watches it, on one goroutine locked to its
+// OS thread until the agent has exited: on Linux the kernel sends a
+// Pdeathsig when the thread that started the child ends, which can be long
+// before the process ends (0029-MADR-unix-client-death-pdeathsig.md, D12 to
+// D14), and once the agent has exited a Pdeathsig has nothing left to act
+// on, so the thread is not held for the reap, which a process that survives
+// SIGKILL can put off (0064-MADR-export-the-process-tree-and-supervisor.md,
+// X1b). It reports Cmd.Start's error on started; then, as proceed says, it
+// watches the agent, or kills it and reaps it.
 func (p *Process) run(ch *childAgent, started chan<- error, proceed <-chan bool) {
 	runtime.LockOSThread()
-	// Unlocked only once Cmd.Wait has returned, so the thread is the agent's
-	// until it is reaped. An earlier unlock would leave it free while run
-	// waits for Start's word, which no test can catch
+	// Unlocked once the agent has exited, by watch, or here when run returns
+	// first. An earlier unlock would leave the thread free while run waits for
+	// Start's word, which no test can catch
 	// (0029-PLAN-unix-client-death-pdeathsig.md, the deviation during step 2).
-	defer runtime.UnlockOSThread()
+	locked := true
+	unlock := func() {
+		if locked {
+			locked = false
+			runtime.UnlockOSThread()
+		}
+	}
+	defer unlock()
 	if err := ch.cmd.Start(); err != nil {
 		started <- err
 		return
@@ -284,14 +300,8 @@ func (p *Process) run(ch *childAgent, started chan<- error, proceed <-chan bool)
 		_ = ch.cmd.Wait()         //nolint:errcheck // its exit is not why Start failed.
 		return
 	}
-	p.watch()
+	p.watch(unlock)
 }
-
-// attachTree is proctree.Attach, which Start calls once the agent has
-// started; a test replaces it with one that fails, so that Start's
-// abandonment runs, which on Unix, where Attach has nothing to do, nothing
-// else reaches (0049-PLAN-tooling-fixes.md, phase 5, F-C).
-var attachTree = proctree.Attach
 
 // abandon has run kill and reap an agent Start has started but cannot
 // connect, waits for it, closes the parent's ends of its pipes, and returns
@@ -325,37 +335,50 @@ func (f *sharedClose) Close() error {
 // watcher: a child process, or a serve function run in this process
 // (0042-MADR-in-process-agent-runner.md, item 1, A2).
 type agent interface {
-	closeInput() error // Close's first step: end the agent's input
-	terminate() error  // its second: ask the agent to stop
-	kill() error       // its third: stop the agent
-	wait() error       // block until the agent has ended; the watcher alone calls it, once
-	end()              // end what is left of the agent once it has ended
+	closeInput() error       // Close's first step: end the agent's input
+	terminate() error        // its second: ask the agent to stop
+	kill() error             // its third: stop the agent
+	exited() <-chan struct{} // closed once the agent has ended, before reap
+	reap() (err error)       // end what is left of the agent, and return its error; the watcher alone calls it, once, after exited
 }
 
 // childAgent is a Command's agent: the child process, its input, and its
 // process group or job.
 type childAgent struct {
 	cmd   *exec.Cmd
-	stdin *sharedClose   // the write end of the agent's standard input
-	tree  *proctree.Tree // the agent's process group or job, per platform
+	stdin *sharedClose // the write end of the agent's standard input
+	tree  procTree     // the agent's process group or job, per platform
 }
 
-func (c *childAgent) closeInput() error { return c.stdin.Close() }
-func (c *childAgent) terminate() error  { return c.tree.Terminate() }
-func (c *childAgent) kill() error       { return c.tree.Kill() }
-func (c *childAgent) wait() error       { return c.cmd.Wait() }
-func (c *childAgent) end()              { c.tree.End() }
+func (c *childAgent) closeInput() error       { return c.stdin.Close() }
+func (c *childAgent) terminate() error        { return c.tree.Terminate() }
+func (c *childAgent) kill() error             { return c.tree.Kill() }
+func (c *childAgent) exited() <-chan struct{} { return c.tree.Exit() }
 
-// watch owns the agent's wait, on run's locked thread for a child. When it
-// returns, watch ends what is left of the agent, the child's process group or
-// job, since a launcher's descendants outlive it
-// (0027-MADR-agent-process-helper.md, P8), records the result, and closes
-// done; then it gives the connection up to the grace to read to the end of
-// the agent's output, or until Kill, and closes it. It alone closes the
-// connection once the agent has run, whether or not Close was called
+// reap ends what is left of the agent's process group or job, with no grace,
+// since Close's own steps gave the agent its grace, and reaps the agent after
+// the last group signal (0064-MADR-export-the-process-tree-and-supervisor.md,
+// X1); with a process that survives SIGKILL, the reap goes on off the call
+// and the error is the agent's own status (X1b).
+func (c *childAgent) reap() error {
+	r := c.tree.End(0)
+	c.tree.Release()
+	return reportError(r)
+}
+
+// watch owns the agent's end, on run's locked thread for a child, which
+// unlock releases once the agent has exited. When the agent has exited, watch
+// marks it so, so that Close's steps send nothing from then on, ends what is
+// left of the agent, the child's process group or job, since a launcher's
+// descendants outlive it (0027-MADR-agent-process-helper.md, P8), reaps it,
+// records the result, and closes done; then it gives the connection up to
+// the grace to read to the end of the agent's output, or until Kill, and
+// closes it. It alone closes the connection once the agent has run, whether
+// or not Close was called
 // (0041-MADR-close-the-gaps-the-consumers-wait-on.md, item 1).
-func (p *Process) watch() {
-	err := p.agent.wait()
+func (p *Process) watch(unlock func()) {
+	<-p.agent.exited()
+	unlock()
 	p.mu.Lock()
 	// Seen before the tree's end, which can end what a process the agent
 	// started holds of its output.
@@ -364,8 +387,11 @@ func (p *Process) watch() {
 	default:
 		p.exitedFirst = true
 	}
-	p.agent.end()
-	p.exited, p.waitErr = true, err
+	p.exited = true
+	p.mu.Unlock()
+	err := p.agent.reap()
+	p.mu.Lock()
+	p.waitErr = err
 	p.mu.Unlock()
 	close(p.done)
 	t := time.NewTimer(p.grace)
@@ -672,12 +698,14 @@ func (p *Process) stop() {
 }
 
 // exitedWithin reports whether the agent has exited within d, and false at
-// once when Kill hurries Close's steps.
+// once when Kill hurries Close's steps. It reads the agent's exit, not done,
+// which closes only once the agent is reaped
+// (0064-MADR-export-the-process-tree-and-supervisor.md, X1).
 func (p *Process) exitedWithin(d time.Duration) bool {
 	t := time.NewTimer(d)
 	defer t.Stop()
 	select {
-	case <-p.done:
+	case <-p.agent.exited():
 		return true
 	case <-p.hurry:
 		return false

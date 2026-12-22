@@ -84,7 +84,7 @@ func (a *InProcess) Start(client acp.Client) (*Process, error) {
 	ctx, cancel := context.WithCancelCause(context.Background())
 	ag := &inProcessAgent{
 		cancel: cancel, inR: inR, inW: inW, outW: outW, grace: grace,
-		returned: make(chan struct{}), killed: make(chan struct{}),
+		returned: make(chan struct{}), killed: make(chan struct{}), ended: make(chan struct{}),
 	}
 	p := &Process{agent: ag, grace: grace, done: make(chan struct{}), hurry: make(chan struct{})}
 	in, out, inTap, outTap := streams(inW, outR, a.InputTap, a.OutputTap, a.readHook)
@@ -92,7 +92,8 @@ func (a *InProcess) Start(client acp.Client) (*Process, error) {
 	p.conn = acp.NewClientSideConnection(client, in, out, a.ConnectionOptions...)
 	// Not in p.goroutines: Wait would wait for an abandoned Serve for ever.
 	go ag.run(ctx, a.Serve)
-	p.goroutines.Go(p.watch)
+	p.goroutines.Go(ag.awaitEnd)
+	p.goroutines.Go(func() { p.watch(func() {}) })
 	p.goroutines.Go(p.monitor)
 	return p, nil
 }
@@ -109,6 +110,9 @@ type inProcessAgent struct {
 	returned chan struct{} // closed when Serve has returned, err set
 	err      error         // what Serve returned
 	killed   chan struct{} // closed by kill, which starts the abandonment's grace
+
+	ended  chan struct{} // closed by awaitEnd once Serve has returned or been abandoned, result set
+	result error         // Serve's error, or ErrAbandoned
 }
 
 // run runs serve and records what it returned.
@@ -140,31 +144,40 @@ func (g *inProcessAgent) kill() error {
 	return nil
 }
 
-// wait blocks until Serve has returned, and returns its error; after kill, it
-// waits up to the grace more, and returns ErrAbandoned if Serve has not
-// returned by then.
-func (g *inProcessAgent) wait() error {
+// awaitEnd waits until Serve has returned, and records its error; after
+// kill, it waits up to the grace more, and records ErrAbandoned if Serve has
+// not returned by then. It then closes ended, which is the agent's exit
+// (0064-MADR-export-the-process-tree-and-supervisor.md, X1: Serve's end is
+// both its exit and its reap).
+func (g *inProcessAgent) awaitEnd() {
+	defer close(g.ended)
 	select {
 	case <-g.returned:
-		return g.err
+		g.result = g.err
+		return
 	case <-g.killed:
 	}
 	t := time.NewTimer(g.grace)
 	defer t.Stop()
 	select {
 	case <-g.returned:
-		return g.err
+		g.result = g.err
 	case <-t.C:
-		return ErrAbandoned
+		g.result = ErrAbandoned
 	}
 }
 
-// end closes the agent's output, so that the client reads its end as at a
+// exited is closed once Serve has returned, or been abandoned.
+func (g *inProcessAgent) exited() <-chan struct{} { return g.ended }
+
+// reap closes the agent's output, so that the client reads its end as at a
 // child's exit, and its input, so that a write of the client's fails rather
-// than waits for a reader that will not come; and it ends Serve's context.
-// After an abandonment the pipes are closed already.
-func (g *inProcessAgent) end() {
+// than waits for a reader that will not come; it ends Serve's context; and it
+// returns Serve's error, or ErrAbandoned. After an abandonment the pipes are
+// closed already.
+func (g *inProcessAgent) reap() error {
 	_ = g.outW.Close() //nolint:errcheck // Close returns nil.
 	_ = g.inR.Close()  //nolint:errcheck // Close returns nil.
 	g.cancel(context.Canceled)
+	return g.result
 }

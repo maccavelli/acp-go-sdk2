@@ -263,21 +263,30 @@ func TestCloseLadder(t *testing.T) {
 
 // TestStderrHeldByDescendant requires a Cmd.Stderr writer that a process the
 // agent started still holds neither to keep Close waiting nor to make it
-// escalate: WaitDelay, which Start sets to half the grace, closes it, so the
-// agent's exit is seen within Close's first step. It runs under
-// descendantGrace, which leaves slack for the agent's exit to be seen
-// (0027-MADR-agent-process-helper.md, P10, P11;
+// escalate. Where there is a tree, the descendant is in it, and End, at the
+// agent's exit, ends it before the reap, which releases the writer: Close
+// returns within its first step, with no signal of its own and no
+// exec.ErrWaitDelay (0064-MADR-export-the-process-tree-and-supervisor.md, X1;
+// TestStderrHeldByEscapedDescendant keeps WaitDelay's path). Elsewhere
+// WaitDelay, which Start sets to half the grace, closes it, as before. It
+// runs under descendantGrace, which leaves slack for the agent's exit to be
+// seen (0027-MADR-agent-process-helper.md, P10, P11;
 // 0027-PLAN-agent-process-helper.md, the deviation during step 4, and step 9).
 func TestStderrHeldByDescendant(t *testing.T) {
 	t.Parallel()
 	// Its Stderr is a readyWriter, not a file; it has no taps.
 	p := startTapped(t, "parent-stderr", nil, descendantGrace, nil, nil)
 	// The agent exits at its input's end; the heartbeat it started ignores
-	// SIGTERM and holds the writer. Without WaitDelay, Wait would hold until
-	// a kill ended the heartbeat, or for its minute where nothing can.
-	_, err := within(t, descendantGrace*3+slack, "Close", p.Close)
-	if !errors.Is(err, exec.ErrWaitDelay) || errors.Is(err, ErrTerminated) || errors.Is(err, ErrKilled) {
-		t.Errorf("Close = %v, want exec.ErrWaitDelay, and no signal", err)
+	// SIGTERM and holds the writer.
+	took, err := within(t, descendantGrace*3+slack, "Close", p.Close)
+	if !hasTree {
+		if !errors.Is(err, exec.ErrWaitDelay) || errors.Is(err, ErrTerminated) || errors.Is(err, ErrKilled) {
+			t.Errorf("Close = %v, want exec.ErrWaitDelay, and no signal", err)
+		}
+		return
+	}
+	if errors.Is(err, exec.ErrWaitDelay) || errors.Is(err, ErrTerminated) || errors.Is(err, ErrKilled) || took >= descendantGrace {
+		t.Errorf("[X1] Close = %v after %v, want neither exec.ErrWaitDelay nor a signal, within the first step, %v", err, took, descendantGrace)
 	}
 }
 

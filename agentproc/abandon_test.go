@@ -7,8 +7,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
-	"github.com/maccavelli/acp-go-sdk2/proctree"
 )
 
 // TestStartAbandonsUnattachedAgent requires Start, when it cannot attach the
@@ -18,13 +16,13 @@ import (
 // test). The agent is a "beat" child, which appends to its file every 50 ms
 // while it lives, so a file that stops growing is an agent that has ended.
 //
-// It does not run in parallel: it replaces attachTree, which every Start
+// It does not run in parallel: it replaces watchTree, which every Start
 // calls.
 func TestStartAbandonsUnattachedAgent(t *testing.T) {
 	refused := errors.New("attach refused by the test")
-	old := attachTree
-	t.Cleanup(func() { attachTree = old })
-	attachTree = func(*exec.Cmd) (*proctree.Tree, error) { return nil, refused }
+	old := watchTree
+	t.Cleanup(func() { watchTree = old })
+	watchTree = func(*exec.Cmd) (procTree, error) { return nil, refused }
 
 	beat := filepath.Join(t.TempDir(), "beat")
 	cmd := agentCmd("beat")
