@@ -90,6 +90,18 @@ type Tree struct {
 	report  Report
 }
 
+// jobHandles counts the job handles this package holds open: raised when
+// newJob creates a job, lowered when closeJob closes one. A test reads it, so
+// that a leaked job handle is counted exactly, whatever handles the runtime
+// opens of its own (0064-MADR L18).
+var jobHandles atomic.Int64
+
+// closeJob closes a job's handle, counted out of jobHandles.
+func closeJob(job windows.Handle) error {
+	jobHandles.Add(-1)
+	return windows.CloseHandle(job)
+}
+
 // newJob creates a job object that ends its processes when its last handle
 // closes (0087 R4), allowing breakaway only under WithBreakaway (R5,
 // 0064-MADR S2).
@@ -98,6 +110,7 @@ func newJob(s settings) (windows.Handle, error) {
 	if err != nil {
 		return 0, fmt.Errorf("proctree: creating the process's job object: %w", err)
 	}
+	jobHandles.Add(1)
 	limits := uint32(windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)
 	if s.breakaway {
 		limits |= windows.JOB_OBJECT_LIMIT_BREAKAWAY_OK
@@ -111,7 +124,7 @@ func newJob(s settings) (windows.Handle, error) {
 		uintptr(unsafe.Pointer(info)), uint32(unsafe.Sizeof(*info))) //nolint:gosec // G103: the structure Windows reads, as x/sys lays it out.
 	runtime.KeepAlive(info)
 	if err != nil {
-		return 0, errors.Join(fmt.Errorf("proctree: limiting the process's job object: %w", err), windows.CloseHandle(job))
+		return 0, errors.Join(fmt.Errorf("proctree: limiting the process's job object: %w", err), closeJob(job))
 	}
 	return job, nil
 }
@@ -141,10 +154,10 @@ func assign(p *os.Process, s settings, wait bool) (job, wh windows.Handle, err e
 		aerr = err
 	}
 	if aerr != nil {
-		return 0, 0, errors.Join(fmt.Errorf("proctree: assigning the process to its job object: %w", aerr), windows.CloseHandle(job))
+		return 0, 0, errors.Join(fmt.Errorf("proctree: assigning the process to its job object: %w", aerr), closeJob(job))
 	}
 	if err := resume(uint32(p.Pid)); err != nil { //nolint:gosec // G115: a Windows process ID is a DWORD.
-		errs := []error{fmt.Errorf("proctree: resuming the process: %w", err), windows.CloseHandle(job)}
+		errs := []error{fmt.Errorf("proctree: resuming the process: %w", err), closeJob(job)}
 		if wh != 0 {
 			errs = append(errs, windows.CloseHandle(wh))
 		}
@@ -347,5 +360,5 @@ func (t *Tree) Release() {
 		return
 	}
 	t.released = true
-	_ = windows.CloseHandle(t.job) //nolint:errcheck // nothing is left to do with it
+	_ = closeJob(t.job) //nolint:errcheck // nothing is left to do with it
 }

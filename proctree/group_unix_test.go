@@ -13,6 +13,8 @@ import (
 	"sync"
 	"syscall"
 	"testing"
+
+	"golang.org/x/sys/unix"
 )
 
 func init() {
@@ -139,5 +141,30 @@ func TestEndGroupProofFails(t *testing.T) {
 				t.Fatalf("[U18] EndGroup sent %v with the proof failing at call %d, want %v", sent, c.failAt, c.sent)
 			}
 		})
+	}
+}
+
+// EndGroup refuses this process's own process group, sending nothing and
+// calling no proof (0064-MADR L23). It runs through the recording system
+// calls, which never signal, and fails, not passes, when this process's own
+// group is 1 or less, where the older refusal would hide the check.
+func TestEndGroupRefusesOwnGroup(t *testing.T) {
+	own, err := unix.Getpgid(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if own <= 1 {
+		t.Fatalf("[L23] this process's own group is %d: the refusal of a pgid of 1 or less would hide the own-group check", own)
+	}
+	r := record(t)
+	sent := recordingSys(t)
+	called := false
+	rep := EndGroup(own, testGrace, func() error { called = true; return nil })
+	if rep.Err == nil || called || len(sent()) > 0 {
+		t.Fatalf("[L23] EndGroup of this process's own group %d = %+v, proof called %v, signalled %v; want a refusal, no call and no signal",
+			own, rep, called, sent())
+	}
+	if evs := r.events(); len(evs) > 0 {
+		t.Fatalf("[L23] EndGroup of this process's own group emitted %v", evs)
 	}
 }

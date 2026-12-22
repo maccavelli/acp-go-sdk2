@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-12-21
+date: 2026-12-22
 associated-madr: "0064-MADR-export-the-process-tree-and-supervisor.md"
 ---
 
@@ -52,7 +52,7 @@ run.
 | 0 | none (the execution record) |
 | 1 | `internal/proctree/*` → `proctree/*` (moved); `proctree/doc.go` (new, merging `proctree.go`'s doc); `proctree/options.go` (new: `Option`, `WithBreakaway`, `WithSession`); `proctree/tree_unix.go`, `proctree/tree_windows.go`, `proctree/tree_other.go` (`Prepare` with options; the `Tree` keeps acp's shapes until P2); ~~`proctree/prepare_test.go` (new: X3, U6)~~ *(2026-12-21, deviation, the owner: **"Split into _unix/_windows tests (Recommended)"**)* `proctree/prepare_unix_test.go` (new, `//go:build unix`: X3's Unix test, U6) and `proctree/prepare_windows_test.go` (new: X3's Windows test); `agentproc/tree.go`, `agentproc/agentproc.go`, `agentproc/abandon_test.go`, `agentproc/tree_test.go`, `agentproc/tree_windows_test.go`, `clienthost/terminals.go`, `clienthost/terminals_test.go` (the import path only); *(pass 3, D7)* `scripts/check_api.py` (`"proctree"` added to `REPORTED`, with its comment citing this pair; it must land with the move, since a reported package missing from the tree is a tool error), `scripts/test_check_api.py` (`test_proctree_is_reported_and_not_gated`) |
 | 2 | from `<gobble-cli>/internal/proctree` at the recorded sha, merged, not copied over: `tree_unix.go` (the ladder into P1's file), `tree_linux.go`, `tree_darwin.go`, `seams.go`, `tree_other.go` → `tree_unix_other.go` (`unix && !linux && !darwin`); acp's `tree_other.go` → `tree_none.go` (`!unix && !windows`, the full API); `tree_windows.go` (`Watch`, `End`, `Release`, `Exit`, `Reaped`, the job's breakaway an option, the wait handle from `WithHandle`); tests `tree_test.go`, `alive_unix_test.go`, `alive_windows_test.go`, `ladder_0087_unix_test.go`, `ladder_0087_linux_test.go`, `ladder_0087_darwin_test.go`, `job_0087_windows_test.go` (ported; the last's env var renamed `PROCTREE_0087_JOB`), `tree_watch_test.go` (new: S20, X3, X6-X9), `job_windows_test.go` (new: S2, U5, X2, X4, L6; *2026-12-21:* X4b); `agentproc/agentproc.go`, `agentproc/inprocess.go`, `agentproc/tree.go`, `agentproc/agentproc_test.go`, `agentproc/child_unix_test.go` (the `parent-stderr-escape` mode), `agentproc/watch_test.go` (new, X1); `clienthost/terminals.go`, `clienthost/terminals_test.go`, `clienthost/terminals_windows_test.go` (new, L7); *(pass 3)* `agentproc/abandon_test.go` (m10: its `attachTree` replacement, a `func(*exec.Cmd) (*proctree.Tree, error)` at `abandon_test.go:25`-`:27`, follows `watchTree`'s `Watch` signature); `proctree/report.go` (new: `Report` with `Status`, `WaitStatus`, built on every GOOS, R91'); `proctree/group_unix.go`, `proctree/group_none.go` (new: `EndGroup`, `ErrProofFailed`, U18); `proctree/group_test.go` (new: U18); `proctree/status_test.go` (new: R91', L13, L14, S19's `TestHookOpVocabulary`); `proctree/job_windows_test.go` gains R92'; `agentproc/watch_test.go` and `clienthost/terminals_test.go` gain X1b; *(2026-12-21, deviation, the owner: **"Split like P1 (Recommended)"**, D-B)* `proctree/status_unix_test.go` and `proctree/group_unix_test.go` (new, `//go:build unix`: the legs that use `sys`, `sysOps` or `member`), beside `status_test.go` and `group_test.go`, which keep the untagged or `!unix` legs (L13's `TestWatchRefusesUnstarted`; `TestEndGroupRefuses`'s every-GOOS legs); *(2026-12-21, deviation, the owner: **"Add all four to P2 (Recommended)"**)* `clienthost/exit_unix.go`, `clienthost/exit_other.go` (a `proctree.WaitStatus` named as the terminal's exit status, X1b), `proctree/options.go` (`WithBreakaway`'s comment made true; `apply` moved there for every GOOS's `Watch`), `proctree/doc.go` (the ladder's layer text, the test seams and the hook's `Event.Op` vocabulary) |
-| 3 | `proctree/protocol_unix.go`, `proctree/protocol_test.go`, `proctree/fuzz_test.go`, `proctree/supervisor_unix.go`, `proctree/supervisor_linux.go`, `proctree/supervisor_other.go`, `proctree/host_unix.go` (`SupervisorCommand`, `HostPipes`), `proctree/start_unix.go` (`StartLocked`), `proctree/starttime_linux.go`, `proctree/starttime_darwin.go`, `proctree/starttime_other.go`, `proctree/supervisor_test.go`, `proctree/supervisor_linux_test.go`, `proctree/supervisor_windows_test.go`; `proctree/tree_test.go` (its `TestMain` grows the supervisor's dispatch) *(pass 3: and sets L15's hook before `IfAsked`)*; *(pass 3)* `proctree/supervisor_inproc_test.go` (new, package `proctree`: the run driven through its unexported entry on the fake clock, X11b, R91'); `proctree/start_unix.go` with U71b's signature |
+| 3 | `proctree/protocol_unix.go`, `proctree/protocol_test.go`, `proctree/fuzz_test.go`, `proctree/supervisor_unix.go`, `proctree/supervisor_linux.go`, `proctree/supervisor_other.go`, `proctree/host_unix.go` (`SupervisorCommand`, `HostPipes`), `proctree/start_unix.go` (`StartLocked`), `proctree/starttime_linux.go`, `proctree/starttime_darwin.go`, `proctree/starttime_other.go`, `proctree/supervisor_test.go`, `proctree/supervisor_linux_test.go`, `proctree/supervisor_windows_test.go`; `proctree/tree_test.go` (its `TestMain` grows the supervisor's dispatch) *(pass 3: and sets L15's hook before `IfAsked`)*; *(pass 3)* `proctree/supervisor_inproc_test.go` (new, package `proctree`: the run driven through its unexported entry on the fake clock, X11b, R91'); `proctree/start_unix.go` with U71b's signature; *(2026-12-22, the owner's rulings A to E on P2's review)* `proctree/doc.go` (`unlock` in the `Event.Op` vocabulary; the supervisor's layer, no longer "arrives with the record's third phase"; X11b's host bound), `proctree/seams.go` (`unlock` in `Event`'s vocabulary), `proctree/tree_unix.go` (L21's `reapFirst` and `leaderReaped`; L22's watch error on the off-call path, and a watch seam for its test), `proctree/report.go` (`Report.Err`'s doc, which L22 makes false; added by the record review), `proctree/tree_unix_other.go` (L21), `proctree/group_unix.go` (L23), `proctree/status_unix_test.go` (L21, L22, and `TestHookOpVocabulary`'s `unlock`), `proctree/group_unix_test.go` (L23), `proctree/ladder_0087_darwin_test.go` (L20), `proctree/job_windows_test.go` (L18), `agentproc/tree.go` (L16, L22), `agentproc/agentproc.go` (L17's two comments), `agentproc/tree_test.go` (L16's `TestReportErrorText`), `agentproc/watch_test.go` (L19, L22), `clienthost/terminals_test.go` (L19); *(2026-12-22, the owner's rulings on L24 and L25)* `agentproc/agentproc.go` (L24: `Wait` keeps its first error), `agentproc/watch_test.go` (L24's test), `clienthost/terminals.go` (L25: the terminal's unknown exit), `clienthost/terminals_test.go` (L25's test); *(2026-12-22, the owner's rulings at P3's third pass)* `proctree/tree_windows.go` (L18: the unexported job-handle counter), `proctree/host_unix.go` (L26 to L29: `(*HostPipes).Started`), `proctree/supervisor_test.go` (L26 to L29's tests); *(2026-12-22, the owner's rulings at P3's fifth pass)* `proctree/supervisor_unix.go` (L30: the pid recorded after `Start`; L5's comment), `proctree/supervisor_linux.go` (L30: no reap while the leader is 0), `proctree/protocol_unix.go` (L31's bound in `EncodeReady`; L32 to L35: `(*LineReader).Close`), `proctree/host_unix.go` (L31's bound in `SupervisorCommand`; L32's and L36's docs; the unexported `linesR` dropped), `proctree/doc.go` (L5's doc), `proctree/protocol_test.go` (L31, L33 to L35), `proctree/supervisor_test.go` (L32, L36; the tests' reads through `linesR` moved to `Lines.Close`), `proctree/supervisor_linux_test.go` (L30). No file is added: `LineReader` lives in `protocol_unix.go`, already P3's |
 | 4 | `docs/README.md` (two rows), `docs/architecture.md` (the `proctree` section), `CHANGELOG.md` (`Unreleased`), `docs/decisions/0041-MADR-…` and `0029-MADR-…` (if not already in the bootstrap commit), this pair's status, this PLAN's execution record; `docs/reports/NNNN-REPORT-release-notes-v1-39-0.md` (the release notes, its number from `--next` when written) |
 
 **Not changed.** The schema; `cmd/generate`; CI's triggers and jobs (0063 Phase 3 changes the matrix, not this PLAN);
@@ -304,6 +304,9 @@ decides it~~ *(decided 2026-12-21)*), the repeat rule met; every P2 plant caught
    `Config` validation and `SupervisorCommand`'s refusals (L10); `LineReader`'s end of stream (L9); the hook kept across
    `IfAsked` (L15). The run's body is an unexported function taking its descriptors and using the clock seam, so
    `supervisor_inproc_test.go` drives it in-process (X11b, R91').
+   *(2026-12-22, the record review.)* The Linux-only setup (the `comm` write, the subreaper, R85's listing and reaping) is
+   reached through unexported package variables in `supervisor_unix.go` whose defaults are no-ops; `supervisor_linux.go`
+   sets them in an `init`. So darwin and the other Unix systems of X5 build with no file of their own.
 5. `tree_test.go`'s `TestMain` calls `proctree.IfAsked` first with the tests' `Config`, as a host's `main` does; the tool
    helpers are new `PROCTREE_HELPER` modes in the same `TestMain`; the supervisor is this test binary re-executed through
    `SupervisorCommand`.
@@ -319,11 +322,31 @@ decides it~~ *(decided 2026-12-21)*), the repeat rule met; every P2 plant caught
    `TestSupervisorClosesToolStdio` (U65); `TestSupervisorStripsSentinel` (U69); `TestStartLockedSetsPdeathsig`,
    `TestStartLockedSurvivesThreadExit`, `TestSupervisorHasNoPdeathsig` (U71); `TestSubreaperReapsAdoptedDuringTree` (U85);
    `TestSupervisorSetupRefused` (U90). Linux-only tests are in `supervisor_linux_test.go`; the darwin legs skip with the reason.
-   ~~`TestSupervisorQuitDumpsToLog` (L5)~~ *(pass 3:)* `TestSupervisorFatalSignalsLadder` (L5, D4);
+   ~~`TestSupervisorQuitDumpsToLog` (L5)~~ *(pass 3:)* `TestSupervisorFatalSignalsLadder` (L5, D4; *2026-12-22, fourth
+   pass:* its macOS SIGILL leg checks the runtime's crash, L5 as amended);
    `TestSupervisorStuckWithinOneWaitDelay` (X11b); `TestSupervisorExitBeforeSurvivorsReaped` (R91');
    `TestStartLockedCallerReturnsBeforeReap` (U71b, Linux); `TestStartLockedRefusesStarted` (L13, Linux);
    `TestLineReaderEnds` (L9); `TestSupervisorCommandRefuses`, `TestConfigValidated` (L10); `TestSupervisorStartTimeUnavailable`
    (L11); `TestSupervisorSecondEndIgnored` (L12); `TestSupervisorHookEventsOnLog` (L15).
+   *(2026-12-22, the owner's rulings A to E:)* `TestReportErrorText` (L16); L17's `go doc` gate; `TestReleaseClosesJobOnce`
+   with the allowance of 5 and its delta logged (L18); the 5 s read deadline in `leftoverGone` and `ended` (L19);
+   `TestNoteExitAttach_0087/zombie-survivor` (L20, darwin); `TestReapFirstStopsSignals` (L21); `TestWatchErrorReportedOffCall`,
+   `TestCloseUnknownStatusWithSurvivor` (L22); `TestEndGroupRefusesOwnGroup` (L23); S19's gate checks `FakeClock`'s
+   `NewTimer`, `Advance` and `WaitTimers` and `LineReader`'s `Next` beside `Tree`'s and `Report`'s methods (B);
+   `TestHookOpVocabulary` requires an `unlock` event from `StartLocked`.
+   *(2026-12-22, the owner's rulings on L24 and L25:)* `TestWaitSameErrorAfterOffCallReap` (L24, `agentproc`);
+   `TestTerminalUnknownExit` (L25, `clienthost`).
+   *(2026-12-22, the owner's rulings at P3's third pass:)* ~~`TestReleaseClosesJobOnce` with the allowance of 5~~
+   `TestReleaseClosesJobOnce` asserting the job-handle counter back where it began, an allowance of 0, the process's delta
+   logged (L18); `TestHostPipesStartedClosesEnds` (L26), `TestHostPipesStartedTwice` (L27),
+   `TestHostPipesStartedBeforeStart` (L28), `TestHostPipesWithoutStarted` (L29), in `supervisor_test.go`; S19's gate checks
+   `HostPipes`' `Started`.
+   *(2026-12-22, the owner's rulings at P3's fifth pass:)* `TestSupervisorSigchldBeforeWatch`,
+   `TestAdoptedReaperSkipsWithoutLeader` (L30, Linux); `TestGraceBoundRoundTrip` (L31); `TestLineReaderCloseLeavesNoDescriptor`
+   (L32, run on the Linux machine and on this macOS machine), `TestLineReaderCloseThenNext` (L33), `TestLineReaderCloseTwice`
+   (L34), `TestLineReaderCloseWhileNextBlocks` (L35), `TestLineReaderCloseAfterFailedStart` (L36); S19's gate checks
+   `LineReader`'s `Close`; L5's doc gate (`go doc ./proctree` and `go doc -u ./proctree fatalSignals` name macOS's
+   `kill`-sent SIGILL as the runtime's crash). The race repeat covers the changed SIGCHLD path on the Linux machine.
 7. `FuzzSupervisorProtocol`: seeds for each verb (`ready 1 id 3000`, `started 42 9`, `failed no such file`, `warn x`,
    `stuck 1 2`, `exit 256`) and malformed lines; 60 s (`-fuzztime 60s`) ~~through `run-heavy` on this machine, then on the Linux
    host~~ *(pass 3, D6: on the phase host, once)*; asserts no panic, only the six verbs decode, and every decoded line encodes
@@ -383,9 +406,40 @@ decides it~~ *(decided 2026-12-21)*), the repeat rule met; every P2 plant caught
    | PL-S18 | S18 | Linux reads `/proc/<pid>/stat` field 21 in place of 22 | `TestStartTimeMatchesKernel` | Linux |
    | PL-L1 | L1 | the core bit mask `0x40` in place of `0x80` | `TestDecodeExit` | phase host |
    | PL-X13b | X13 | the latch read only before the start | `TestSupervisorEndDuringStart` | phase host |
+   | PL-L16 | L16 | ` (core dumped)` dropped from `reportError` (2026-12-22) | `TestReportErrorText` | phase host |
+   | PL-L17 | L17 | `StderrTail`'s old sentence, "final once Wait has returned", restored (2026-12-22) | L17's `go doc` gate | this macOS machine (light) |
+   | PL-L18 | L18 | `Release` leaves the handle of every fifth tree open (2026-12-22) | `TestReleaseClosesJobOnce` | Windows |
+   | PL-X1b (re-run) | X1, L19 | `End` not called at the leader's exit; `want` now `[X1] the agent's leftover` (2026-12-22) | `TestAgentLeftoverIgnoringTermDies` | phase host |
+   | PL-L19 | L19 | `clienthost`'s `wait` calls `term.cmd.Wait()` in place of `End` (2026-12-22; the record review: a `wait` with no reap at all is caught by the exit-code checks first) | `TestTerminalLeftoverIgnoringTermDies` (the `[X1]` line within 5 s and slack) | phase host |
+   | PL-L20 | L20 | the zombie's `P_xstat` read dropped (2026-12-22) | `TestNoteExitAttach_0087` | macOS |
+   | PL-L21 | L21 | `reapFirst` leaves `leaderReaped` unset (2026-12-22) | `TestReapFirstStopsSignals` | phase host |
+   | PL-L22a | L22 | the off-call path drops the watch error (2026-12-22) | `TestWatchErrorReportedOffCall` | phase host |
+   | PL-L22b | L22 | `reportError` returns nil for a nil `Status` and `Err` with survivors (2026-12-22) | `TestCloseUnknownStatusWithSurvivor` | phase host |
+   | PL-L23 | L23 | `EndGroup`'s own-group check dropped (2026-12-22) | `TestEndGroupRefusesOwnGroup` | phase host |
+   | PL-S19b | S19 | `FakeClock.WaitTimers` unexported, its test callers renamed with it (2026-12-22) | the S19 gate | this macOS machine (light) |
+   | PL-L24 | L24 | `Wait` makes its error afresh on every call (2026-12-22) | `TestWaitSameErrorAfterOffCallReap` | phase host |
+   | PL-L25a | L25 | off the call, `Status` read whatever `Report.Err` holds (2026-12-22) | `TestTerminalUnknownExit` | phase host |
+   | PL-L25b | L25 | on the call, `ProcessState` read only when `Report.Err` is nil or an `*exec.ExitError` (2026-12-22) | `TestTerminalUnknownExit` | phase host |
+   | PL-L26 | L26 | `Started` leaves the stderr pipe's write end open (2026-12-22, third pass) | `TestHostPipesStartedClosesEnds` | phase host |
+   | PL-L27 | L27 | no once guard in `Started` (2026-12-22, third pass) | `TestHostPipesStartedTwice` | phase host |
+   | PL-L28 | L28 | `Started`'s start check dropped (2026-12-22, third pass) | `TestHostPipesStartedBeforeStart` | phase host |
+   | PL-L29 | L29 | `Log` made by `cmd.StderrPipe` (2026-12-22, third pass) | `TestHostPipesWithoutStarted` | phase host |
+   | PL-L30a | L30 | the leader-0 skip removed from `reapZombieChildren` (2026-12-22, fifth pass) | `TestAdoptedReaperSkipsWithoutLeader` | Linux |
+   | PL-L30b | L30 | the tool's pid recorded after `Watch` again (2026-12-22, fifth pass) | `TestSupervisorSigchldBeforeWatch` | Linux |
+   | PL-L31a | L31 | `EncodeReady`'s upper bound dropped (2026-12-22, fifth pass) | `TestGraceBoundRoundTrip` | phase host |
+   | PL-L31b | L31 | `SupervisorCommand`'s upper bound dropped (2026-12-22, fifth pass) | `TestGraceBoundRoundTrip` | phase host |
+   | PL-L32 | L32 | `LineReader.Close` closes nothing (2026-12-22, fifth pass) | `TestLineReaderCloseLeavesNoDescriptor` | phase host |
+   | PL-L33 | L33 | `Next` ignores the close and returns the buffered line (2026-12-22, fifth pass) | `TestLineReaderCloseThenNext` | phase host |
+   | PL-L34 | L34 | no once guard in `LineReader.Close` (2026-12-22, fifth pass) | `TestLineReaderCloseTwice` | phase host |
+   | PL-L35 | L35 | `Close` takes a lock that `Next` holds through its read (2026-12-22, fifth pass) | `TestLineReaderCloseWhileNextBlocks` | phase host |
+   | PL-L36 | L36 | `HostPipes.Lines` made over a reader that is not the pipe's `*os.File` (2026-12-22, fifth pass) | `TestLineReaderCloseAfterFailedStart` | phase host |
+   | PL-L5b | L5 | the package doc's old sentence restored, every signal the runtime would dump on laddered (2026-12-22, fifth pass) | L5's doc gate | this macOS machine (light) |
 
 Exit: no blocker; every P3 row's test green on its hosts (S4-S7, S9, S17, S18, S19, X10-X16, L1, L2, L4, L5, U3, U16, U54,
-U57, U61, U63, U65, U69, U71, U85, U90; *pass 3:* X11b, U71b, R91''s P3 test, L9, L10, L11, L12, L13's P3 test, L15), the
+U57, U61, U63, U65, U69, U71, U85, U90; *pass 3:* X11b, U71b, R91''s P3 test, L9, L10, L11, L12, L13's P3 test, L15;
+*2026-12-22:* L16 to L23, S19's amended gate; *later that day:* L24, L25; *at the third pass:* L18 as amended, L26 to
+L29; *at the fifth pass:* L30 to L36, L5's doc gate, S19's gate with `LineReader.Close`, the race repeat of L30 on the
+Linux machine), the
 repeat rule met, the fuzz run clean; every P3 plant caught; the execution record
 updated. The owner commits.
 
@@ -450,7 +504,7 @@ One line per row of the MADR's state table. A test appears on one line only.
 | S14 | the owner's word | P4 |
 | S17 | `TestProtocolRoundTrip`, `FuzzSupervisorProtocol` | P3 |
 | S18 | `TestStartTimeMatchesKernel` | P3 |
-| S19 | gate: `go doc -short ./proctree` per GOOS class; `TestHookOpVocabulary` (P2, P3) | P1-P3 |
+| S19 | gate: `go doc -short ./proctree` per GOOS class, and *(2026-12-22)* the methods of `Tree`, `Report`, `FakeClock`, `LineReader` *(fifth pass: `Next` and `Close`)* *(third pass: and `HostPipes`)*; `TestHookOpVocabulary` (P2, P3) | P1-P3 |
 | S20 | `TestAttachEndTerminatesOnly` | P2 |
 | X1 | `TestAgentLeftoverIgnoringTermDies`, `TestAgentReapAfterGroupSignals`, `TestCloseInputEndWithStubbornLeftover`, `TestStderrHeldByEscapedDescendant`, `TestTerminalLeftoverIgnoringTermDies`; `TestStderrHeldByDescendant` re-asserted | P2 |
 | X1b | `TestCloseReturnsWithSurvivor`, `TestTerminalExitWithSurvivor` | P2 |
@@ -479,7 +533,7 @@ One line per row of the MADR's state table. A test appears on one line only.
 | L2 | `TestLineBounds` | P3 |
 | L3 | out of scope (the package doc states it) | — |
 | L4 | `TestIfAskedRefusesSentinelOffUnix` | P3 |
-| L5 | ~~`TestSupervisorQuitDumpsToLog`~~ `TestSupervisorFatalSignalsLadder` (pass 3, D4) | P3 |
+| L5 | ~~`TestSupervisorQuitDumpsToLog`~~ `TestSupervisorFatalSignalsLadder` (pass 3, D4; *fourth pass:* the macOS SIGILL leg checks the crash; *fifth pass:* gate: `go doc ./proctree` and `go doc -u ./proctree fatalSignals`) | P3 |
 | L6 | `TestWatchNeverOpensByPid` | P2 |
 | L7 | `TestTerminalBreakawayKept` | P2 |
 | L8 | `TestKillTerminalNotBlockedByEnd` | P2 |
@@ -490,6 +544,27 @@ One line per row of the MADR's state table. A test appears on one line only.
 | L13 | `TestWatchRefusesUnstarted` (P2); `TestStartLockedRefusesStarted` (P3) | P2, P3 |
 | L14 | `TestStopAfterReapReturnsNil` | P2 |
 | L15 | `TestSupervisorHookEventsOnLog` | P3 |
+| L16 | `TestReportErrorText` | P3 |
+| L17 | gate: `go doc ./agentproc Process.StderrTail` | P3 |
+| L18 | ~~`TestReleaseClosesJobOnce`'s allowance of 5~~ *(third pass)* `TestReleaseClosesJobOnce`'s job-handle counter, an allowance of 0 (the test's line is X4's) | P3 |
+| L19 | the 5 s read deadline of `TestAgentLeftoverIgnoringTermDies`, `TestCloseInputEndWithStubbornLeftover`, `TestTerminalLeftoverIgnoringTermDies` (the tests' lines are X1's) | P3 |
+| L20 | `TestNoteExitAttach_0087/zombie-survivor` (the test's line is S3's) | P3 |
+| L21 | `TestReapFirstStopsSignals`; X5's vets | P3 |
+| L22 | `TestWatchErrorReportedOffCall`, `TestCloseUnknownStatusWithSurvivor` | P3 |
+| L23 | `TestEndGroupRefusesOwnGroup` | P3 |
+| L24 | ~~open (the owner's)~~ *(decided 2026-12-22)* `TestWaitSameErrorAfterOffCallReap` | P3 |
+| L25 | ~~open (the owner's)~~ *(decided 2026-12-22)* `TestTerminalUnknownExit` | P3 |
+| L26 | `TestHostPipesStartedClosesEnds` | P3 |
+| L27 | `TestHostPipesStartedTwice` | P3 |
+| L28 | `TestHostPipesStartedBeforeStart` | P3 |
+| L29 | `TestHostPipesWithoutStarted` | P3 |
+| L30 | `TestSupervisorSigchldBeforeWatch`, `TestAdoptedReaperSkipsWithoutLeader` (Linux) | P3 |
+| L31 | `TestGraceBoundRoundTrip` | P3 |
+| L32 | `TestLineReaderCloseLeavesNoDescriptor` | P3 |
+| L33 | `TestLineReaderCloseThenNext` | P3 |
+| L34 | `TestLineReaderCloseTwice` | P3 |
+| L35 | `TestLineReaderCloseWhileNextBlocks` | P3 |
+| L36 | `TestLineReaderCloseAfterFailedStart` | P3 |
 | U3 | `TestSupervisedTreeShape` | P3 |
 | U4 | `TestJobEndsGrandchild_0087`, `TestJobDiesWithGobble_0087` | P2 |
 | U5 | `TestJobHoldsEarlyGrandchild` | P2 |
@@ -867,3 +942,397 @@ laptops; the darwin-only tests, the macOS plants and the repeat runs ran on this
 ran in WSL.
 
 Nothing staged. The staging list is in the builder's report.
+
+### Owner rulings on P2's review (2026-12-22)
+
+P2 was committed as `8ff47a4` after its full code review said commit. The owner ruled on what the review left over;
+the MADR's "Owner rulings on P2's review, 2026-12-22" quotes each ruling:
+
+* **A**, **"Fold into P3 (Recommended)"**: rows L16 to L20. P3's Files gain `proctree/doc.go` and `proctree/seams.go`.
+  Their `Event.Op` vocabularies gain `unlock`, and `doc.go`'s "arrives with the record's third phase" goes. P3's Files
+  also gain each file the five minors touch.
+* **B**, **"Name them in S19, beta (Recommended)"**: S19 names `FakeClock`'s methods. Its gate checks them, and
+  `LineReader`'s, beside `Tree`'s and `Report`'s.
+* **C**, **"Set reaped there too (Recommended)"**: row L21.
+* **D**, **"Report the watch error (Recommended)"**: row L22.
+* **E**, **"Refuse the caller's pgid (Recommended)"**: row L23.
+
+These add ten P3 plants and re-run PL-X1b with its new `want`. That makes 58 P3 plants. The MADR names two of its own
+readings for the owner: L21 leaves `End`'s ladder by X5, and L22 makes an unknown status an error.
+
+### P3, pass 1 (2026-12-22)
+
+Base `8ff47a4` (P2), tree clean before this entry. `python3 scripts/check_records.py --check-all` and
+`npx --yes markdownlint-cli2@0.23.2` over this pair exit 0 after the rulings were recorded.
+
+**Record review** (read only, one fresh reviewer, not committed): no blocker, four majors, five minors. Both of the
+MADR's readings were found supported. Majors 1 and 4 and every minor are folded into their rows and into P3's Files,
+step 4 and plant table. The MADR's "The record review of the rulings, 2026-12-22" lists each. Majors 2 and 3 are
+recorded as rows L24 and L25, **open**: no record text decides them.
+
+**Stopped before the first code edit (for the owner).** P3 does not start while L24 and L25 are open (the MADR's
+counts). No code written; nothing staged. The options are put to the owner in the builder's report.
+
+### Owner rulings on L24 and L25 (2026-12-22)
+
+The MADR's "Owner rulings on L24 and L25, 2026-12-22" quotes each:
+
+* **L24**, **"Keep the first error (Recommended)"**: `agentproc`'s `Wait` keeps the error of its first return. Test
+  `TestWaitSameErrorAfterOffCallReap`; plant PL-L24.
+* **L25**, **"Report unknown exit (Recommended)"**: off the call, a nil `Status` or a set `Err` leaves the terminal's exit
+  unknown; on the call, `ProcessState`'s status stands whatever `Err` joins. `clienthost/terminals.go` joins P3's Files.
+  Test `TestTerminalUnknownExit`; plants PL-L25a, PL-L25b.
+
+P3 now has 61 plants. The MADR has no open row.
+
+### P3, pass 2 (2026-12-22)
+
+Base `8ff47a4` (P2); the tree held only this pair's uncommitted records (pass 1's rows L16 to L25, S19 amended, the 58
+P3 plants).
+
+**Recorded first:** L24 and L25 as decided rows with their tests and plants, the MADR's "Owner rulings on L24 and L25,
+2026-12-22", the entry above, and the rows, Files and plant tables here. `python3 scripts/check_records.py --check-all`
+exits 0, and `npx --yes markdownlint-cli2@0.23.2` over this pair exits 0 (this macOS machine).
+
+**L18's measurement, then a stop (for the owner).** Row L18 fixes `TestReleaseClosesJobOnce`'s margin "only after the
+delta is measured on a Windows laptop over 20 runs at base; a largest delta above 2 stops the pass". On a scratch clone
+of `8ff47a4` whose test only logs the delta (the assertion unchanged), on a Windows laptop:
+
+* `run-on-host --need windows -- go test -count=20 -v -run '^TestReleaseClosesJobOnce$' ./proctree/`, one test
+  process, exit 0: the deltas, in order, 42, 6, 0, 0, 0, 6, then 0 fourteen times. The largest is 42.
+* To see each process's first run, the test binary built once and run in 20 fresh processes (a Python script outside
+  the tree, `run-on-host --need windows --extra <script>`), the test also logging a second batch of 50 trees counted
+  after the first: every run exit 0. The first batch's deltas are 36 in 18 runs and 42 in 2. The second batch's,
+  counted once the runtime is warm, are 0 to 12: 0 twice, 1 eight times, 6 once, 7 eight times, 12 once.
+
+The largest delta is above 2, so the pass stopped as L18 says. The first batch in a process counts the handles of the
+runtime's own threads, which the trees' blocking waits start; a margin of 5 would fail every fresh run of the test, and
+even a warm second batch moves by up to 12. A count of the whole process's handles cannot carry a margin of 5.
+
+Code was begun beside the measurement and taken back out when it stopped: the tree holds this pair's records only. The
+begun work (L16, L19, L22, L24 and L25's tests, L21 and L22's watch seam, the protocol and `StartTime` files) is kept
+outside the tree for the next pass, not reviewed and not gated. No test, gate or plant ran on it. Nothing staged.
+
+### Owner rulings at P3's third pass (2026-12-22)
+
+The MADR's "Owner rulings at P3's third pass, 2026-12-22" quotes each:
+
+* **L18**, **"Count job handles exactly (Recommended)"**: an unexported counter in `proctree/tree_windows.go` counts the
+  tree's own job handles; `TestReleaseClosesJobOnce` asserts it back where it began (allowance 0) and logs the process's
+  delta. `proctree/tree_windows.go` joins P3's Files. PL-L18 is kept.
+* **The pipe ends**, **"A Started() method closes them (Recommended)"**: `(*HostPipes).Started() error` (rows L26 to
+  L29). `proctree/host_unix.go` and `proctree/supervisor_test.go`, already P3's, carry it and its four tests. S19 and its
+  gate name it. Plants PL-L26 to PL-L29.
+
+P3 now has 65 plants. The MADR has no open row (88 rows; 86 decided, 2 out of scope).
+
+### Deviation, P3's third pass (2026-12-22)
+
+Passes 1 and 2 stopped before code, pass 1 on open rows L24 and L25 and pass 2 on L18's measurement and the pipe-end case.
+A third build pass on one phase is a deviation under the owner's standing rule; the owner ruled this one, with the rulings
+above. Found: L18's margin could not be fixed on a whole-process count, and no row decided who closes the supervisor's
+ends. Decided: the rulings above. Files added to P3's scope: `proctree/tree_windows.go`. Pass 2's begun code, kept outside
+the tree, may seed this pass, and meets the red-first rule as new code does.
+
+### P3, pass 3 (2026-12-22)
+
+Base `8ff47a4` (P2); the tree held only this pair's uncommitted records (passes 1 and 2).
+
+**Recorded first:** the owner's rulings at the third pass (L18 amended, L26 to L29, S19's `Started`), the MADR's "Owner
+rulings at P3's third pass, 2026-12-22", the two entries above, P3's Files, step 6, the plant table, the rows and tests,
+and the exit. `python3 scripts/check_records.py --check-all` exits 0, and `npx --yes markdownlint-cli2@0.23.2` over this
+pair exits 0 (this macOS machine).
+
+**Built, in part, then stopped before the gates (for the owner).** Code was written in P3's Files only: the supervisor
+(`supervisor_unix.go`, `supervisor_linux.go`, `supervisor_other.go`), `host_unix.go` with `Started`, `start_unix.go`, the
+protocol and `StartTime` files, L16 to L25's changes, L18's counter, the doc and seam texts, `TestMain`'s dispatch, and
+`supervisor_test.go`. Not yet written: `supervisor_inproc_test.go`, `supervisor_linux_test.go`,
+`supervisor_windows_test.go`, `protocol_test.go`, `fuzz_test.go`. No red-at-base run, gate, plant or repeat run was made.
+The code is unreviewed.
+
+**The stop: row L5 on macOS.** `TestSupervisorFatalSignalsLadder` (L5; "both Unix"), run on this macOS machine in a
+development run: five of the six signals ladder, and SIGILL sent with `kill` does not. The supervisor exits 2 with no
+ladder and no `exit` line, its log beginning `SIGILL: illegal instruction` and `PC=0x… m=0 sigcode=2`. macOS delivers a
+`kill`-sent SIGILL with a fault's `si_code` (2), not `SI_USER`, so the Go runtime treats it as a synchronous fault and
+crashes before `signal.Notify` can deliver it; no Go code can catch it. On the Linux machine (the phase host), on a
+scratch clone of the same code, the same test passes for all six (SIGQUIT, SIGABRT, SIGSYS, SIGTRAP, SIGILL, SIGSTKFLT),
+exit 0. Row L5 decides that each of the set ladders when sent with `kill` on both Unix systems; on macOS that is false
+for SIGILL, and no row decides it. Nothing staged.
+
+### Deviation, row L5 on macOS and P3's fourth pass (2026-12-22)
+
+* **Found:** pass 3's stop above. On macOS a SIGILL sent with `kill` is the Go runtime's crash (its log begins
+  `SIGILL: illegal instruction` and `PC=0x… m=0 sigcode=2`, exit 2, no ladder, no `exit` line), and L5 said all six
+  ladder on both Unix systems. On the Linux machine all six laddered, exit 0.
+* **Decided:** the owner, 2026-12-22, **"Amend L5 for macOS (Recommended)"**. On macOS the SIGILL leg of
+  `TestSupervisorFatalSignalsLadder` checks the documented crash (the dump on fd 2, exit 2, no ladder); on Linux it
+  still expects the ladder. MADR L5 and the run's step 1 are amended in place, with a dated section "Owner ruling at
+  P3's fourth pass, 2026-12-22". The same ruling confirms L28's sub-case: after a failed `Start`, `Started` returns an
+  error and closes nothing, and the host closes the three files itself; the row carries a dated note.
+* **Fourth build pass, owner-ruled.** The next attempt is P3's fourth pass, a deviation under the owner's standing rule;
+  the owner ruled it by approving the continuation with this ruling. No file, row, test or plant is added; P3 keeps its
+  65 plants and PL-X1b's re-run. Pass 3's code, in the tree and unreviewed, seeds this pass and meets the red-first rule
+  as new code does.
+
+### P3, pass 4 (2026-12-22)
+
+Base `8ff47a4` (P2). The tree held this pair's records and pass 3's begun code. Every gate and plant ran on a scratch
+clone of `8ff47a4` with the tree's changes laid over it, never in the tree. go-shared's `plant.py` was used as in P2.
+
+**Recorded first:** the deviation entry above, MADR L5 and the run's step 1 amended for macOS, L28's dated
+confirmation, the MADR's "Owner ruling at P3's fourth pass, 2026-12-22", and the notes in step 6 and the rows table.
+
+**Built** (P3's Files only). Pass 3's code was kept, and the tests it lacked were written:
+
+* `protocol_test.go`: S17, S6, L1, L2, L9.
+* `fuzz_test.go`: `FuzzSupervisorProtocol`, with step 7's seeds.
+* `supervisor_inproc_test.go`: X11b and R91', driving `supervise` in-process on the fake clock with a fake survivor.
+* `supervisor_linux_test.go`: X15, U63, U71's three tests, U85, U90, U71b and L13's `StartLocked` test.
+* `supervisor_windows_test.go`: `SupervisorTestConfig` and L4.
+* Added to `supervisor_test.go`: X11 (a sleeping process of the test's, listed as the survivor by a seam), U54 (a
+  seam that logs each ladder timer) and S18.
+
+`TestSupervisorFatalSignalsLadder` gained its macOS SIGILL leg (L5 as amended). `TestConfigValidated` moved to
+`tree_test.go` (`unix || windows`), so the one test runs on both, as L10 says. S18's kernel read is set per system: a
+separate `/proc` parse on Linux, and `kern.proc.pid` in `ladder_0087_darwin_test.go` on darwin.
+
+**Found and fixed in the pass, within P3's Files:**
+
+* *The protocol (S17).* `decodeReady` and the supervisor's own argv took a grace of up to 47 bits of milliseconds,
+  which overflows a `time.Duration`: `ready 1 id 140737488355327` decoded to a negative grace. The bound is now 43
+  bits (`graceBits`), and the line is a fuzz seed. Seen failing on a scratch clone at 47 bits: `fuzz_test.go:50: [S17]
+  encoding the decoded line {Verb:ready … Grace:-1899017h50m34.349412928s …}: proctree: a negative grace`.
+* *X14's test.* It demanded that the descriptor set be equal before and after the marking. On Linux the runtime's
+  poller opens two descriptors at the listing's first `os.Open`. The assertion is now the row's own: none open before
+  is closed, and none from 3 up is unmarked. PL-X14 still kills it.
+* *L21's test, found by the repeat.* It counted Watch's `exit` event, which is emitted after `Exit` closes, as a send.
+  It now counts the signal events only (`group`, `leader`, `member`). This was 3 failures in 50 runs on this macOS
+  machine; after the fix, 50 of 50 passed.
+* *Lint.* gofmt on `supervisor_unix.go` and `tree_unix.go`. An `errcheck` nolint on the run's log write. Two G115
+  nolints on bounded conversions. G304 on the `/proc` glob read. `bytes.FieldsSeq`. Unused nolints removed.
+  `HostPipes.lines` renamed `linesR`, and the test helper `supervisorCommand` renamed `newSupervisorCmd` (revive's
+  confusing-naming).
+
+**Red at base.** The new and changed test files were laid over `8ff47a4`'s code.
+
+* `proctree` is red by the build on all three systems:
+  * `GOOS=darwin` and `linux`: `go vet ./proctree/` exits 1 with `proctree/supervisor_inproc_test.go:22:10: undefined:
+    LineReader` and `proctree/supervisor_test.go:29:28: undefined: Config`.
+  * `GOOS=windows`: `proctree/supervisor_windows_test.go:14:28: undefined: Config` and
+    `proctree/job_windows_test.go:177:34: undefined: jobHandles`.
+* `agentproc` and `clienthost` build at base, and their new tests fail (this macOS machine):
+  * `tree_test.go:41: [L16] reportError(SIGQUIT, core dumped) = "signal: quit", want "signal: quit (core dumped)"`
+  * `watch_test.go:320: [L22] Close = nil with a survivor and no status, want an error`
+  * `watch_test.go:353: [L24] the second Wait = "exit status 3\n…\nlater", want the first's …`
+  * `terminals_test.go:456: [L25] WaitForTerminalExit's ExitCode = 3, want none: the exit is unknown` and
+    `terminals_test.go:458: [L25] … want the command's own exit code 0`
+* L19's three tests are green at base: L19 changes only their read. PL-X1b's re-run and PL-L19 are their red.
+* L17's gate at base: `FAIL L17 go doc ./agentproc Process.StderrTail: … final once Wait has returned`.
+
+**Green.**
+
+| Row | Test or gate | Host | Exit |
+| :--- | :--- | :--- | :--- |
+| every P3 row of both Unix and Linux, and P1's and P2's | `go test -race -count=1 -shuffle=on -v ./proctree/ ./agentproc/ ./clienthost/` (289 `--- PASS` lines) | the Linux machine (phase host) | 0 |
+| — | `make pre-add-check FILES=<P3's 33 Go files>`: "33 file(s) gofmt-clean; both modules linted, vetted and tested (-race -shuffle=on, uncached), tidy, govulncheck" | the Linux machine (phase host) | 0 (second run; the first exited 2 on revive's confusing-naming, fixed above) |
+| S17 | `go test -run '^$' -fuzz '^FuzzSupervisorProtocol$' -fuzztime 60s ./proctree/`: 2,291,402 execs, no failure | the Linux machine (phase host) | 0 |
+| L5 (darwin), L20, S3 (darwin), R91' (darwin), S18 (darwin) | `go test -race -count=1 -run '^(TestEPERMPerMemberFallback_0087\|TestNoteExitAttach_0087\|TestSurvivorStatusReported\|TestSupervisorFatalSignalsLadder\|TestStartTimeMatchesKernel)$' ./proctree/`, SIGILL's crash leg included | this macOS machine | 0 |
+| L4, L10 (Windows), L18, and P2's Windows rows | `go test -count=1 ./proctree/ ./agentproc/ ./clienthost/` | a Windows laptop | 0 |
+| S12 | `make api` against `v1.38.0`: 0 incompatible, 42 compatible; "reported packages unstable, remote, proctree: 0 incompatible, not gated" | this macOS machine | 0 |
+| S19, X5, S9, L17, X19 | the light gates: `go build ./...`, `go vet ./...`; the nine X5 vets (9 of 9); S19 per GOOS class (42 names and 12 methods on linux, darwin and freebsd, `HostPipes.Started` and `LineReader.Next` included; 28 and 10 on windows; 27 and 10 on js and wasip1); the S9 grep empty; L17's `go doc` | this macOS machine | 0 |
+
+**The repeat rule** (`env GOMAXPROCS=2 go test -race -count=50`, `run-heavy`, this macOS machine):
+
+* `./proctree/`, every new test that waits on a goroutine, a signal or a timer and builds on darwin: the supervisor
+  tests, `TestIfAskedServesAndExits`, `TestHookRefusesSentinelWithoutPipes`, `TestToolInheritsNoSupervisorPipe`,
+  `TestHostPipes*`, `TestReapFirstStopsSignals`, `TestWatchErrorReportedOffCall`, `TestHookOpVocabulary`,
+  `TestNoteExitAttach_0087` and `TestLineBounds`. It exited 1 in 2257 s, only on L21's three failures above. After the
+  fix, `TestReapFirstStopsSignals` ran 50 of 50, exit 0.
+* `./agentproc/` (L19, L22, L24): exit 0.
+* `./clienthost/` (L19, L25): exit 0.
+
+The Linux-only timing tests, `TestStartLocked*`, `TestSubreaper*` and `TestSupervisorSetupRefused`, do not build on
+darwin. They ran once under `-race` in the phase host's suite; their repeat is the Linux leg of P4 step 3b, as the host
+plan says.
+
+**Plants:** 66 of 66 caught, P3's 65 and PL-X1b's re-run, each a command plant.
+
+| Host | Plants | Result |
+| :--- | :--- | :--- |
+| the Linux machine (phase host) | the 61 phase-host and Linux plants | 60 caught on the first run. PL-X14's first break did not compile (`declared and not used: flags`); corrected to `unix.Close(fd + 0*flags)`, it was caught on the second run. PL-L21 ran again on its corrected test and was caught: `status_unix_test.go:107: [L21] … sent [{group … SIGTERM} {group … SIGKILL} {leader … SIGKILL}]` |
+| this macOS machine | PL-L20, PL-L17, PL-S19b | `plants: 3 run, 3 caught` |
+| a Windows laptop | PL-L4, PL-L18 | `plants: 2 run, 2 caught`. PL-L18: `job_windows_test.go:188: [X4,L18] 50 released trees left 10 job handles open` |
+
+Breaks that the plant table does not spell out:
+
+* PL-X15 writes `/proc/thread-self/comm`. That names the calling thread alone, as `prctl(PR_SET_NAME)` does, and needs
+  no `unsafe` import in a one-file edit.
+* PL71b makes the start on the caller's own thread.
+* PL71d moves the unlock and its event before `StartLocked` returns.
+* PL-L13b drops the refused start's unlock and its event.
+* PL-L29 makes `Log` with `cmd.StderrPipe`.
+
+A sample of first failing lines:
+
+* PL63: `supervisor_linux_test.go:155: [U63] the supervisor wrote [{Verb:ready …} {Verb:started …} …`, not ready,
+  started and exit alone.
+* PL71b: `[U71] … the tool ended with &{… Signal:killed …}, want End's SIGTERM`.
+* PL85b: `[U85] the adopted process … outlived the supervisor's end`.
+* PL-X11b: `[X11b] with the clock at grace + WaitDelay after the end the supervisor wrote …, read |0: i/o timeout`.
+* PL-L5: `[L5] after quit no ladder: … its log beginning "SIGQUIT: quit…"`.
+
+Every plant's line is in the builder's plant logs.
+
+**Seen failing, beyond the plants:**
+
+* The macOS SIGILL leg could not be made to fail by a code break. Even `signal.Ignore(syscall.SIGILL)` leaves the
+  runtime's crash, as L5 now says. Under `GOTRACEBACK=crash` it fails: `supervisor_test.go:688: [L5] on macOS after a
+  kill-sent SIGILL the supervisor exited -1, want the runtime's 2`. Under `GOTRACEBACK=none` it still passed, so its
+  dump check is not shown failing by that input.
+* The light gates' L17 at base, and S19 under PL-S19b: `FAIL S19 go doc linux/amd64: … methods missing [('FakeClock',
+  'WaitTimers')]`.
+
+**Hosts.** The Linux machine that pick-host chose for a race run was the phase host. The Windows suite and the Windows
+plants went to the two Windows laptops, one each. The darwin-only tests, the repeat runs, `make api`, the light gates
+and the macOS plants ran on this macOS machine. Nothing ran in WSL.
+
+**Not done here.** P3's code review is the coordinator's. Nothing staged; the staging list is in the builder's report.
+
+### Deviation, P3's fifth pass, owner-ruled (2026-12-22)
+
+* **Found:** P3's code review of passes 1 to 4 (the coordinator's, not committed) returned FIX REQUIRED.
+  * Critical, Linux: the supervisor's SIGCHLD handler (`proctree/supervisor_unix.go:318`) passed a leader of 0 to the
+    adopted-children reaper until the tool's pid was stored (`:379`), after `Start`, `duringStart`, `Watch` and the lock.
+    So `reapZombieChildren` (`proctree/supervisor_linux.go:52`) could reap the tool itself.
+  * Minor: `EncodeReady` and `SupervisorCommand` took a grace of 2^43 ms or more, which `decodeReady` and `parseArgs`
+    refuse.
+  * Minor: `proctree/doc.go:41`-`:44` and `proctree/supervisor_unix.go:113`-`:115` said the supervisor ladders on every
+    signal the runtime would dump on, false for macOS's `kill`-sent SIGILL (L5 as amended).
+  * A gap no row covered: nothing in the public API closed the lines pipe's read end (`proctree/host_unix.go:34`,
+    `:120`), so each supervisor leaked one descriptor.
+* **Decided:** the owner, 2026-12-22, **"Pass 5: critical + 2 minors (Recommended)"** and **"Add a Close to LineReader
+  (Recommended)"**. The MADR's "Owner rulings at P3's fifth pass, 2026-12-22" quotes both. It adds rows L30 to L36 and
+  amends S19 and L5 in place.
+* **Fifth build pass, owner-ruled.** A third or later build pass on one phase is a deviation under the owner's standing
+  rule; the owner ruled this one. No file is added to P3's Files: `LineReader` lives in `proctree/protocol_unix.go`,
+  already P3's. P3 gains ten plants (75, with PL-X1b's re-run 76). Pass 4's code, in the tree and reviewed, is the base
+  this pass changes; each new test is shown red against it.
+
+### P3, pass 5 (2026-12-22)
+
+Base `8ff47a4` (P2). The tree held this pair's records and pass 4's code, uncommitted. Every gate and plant ran on a
+scratch clone of `8ff47a4` with the tree's changes laid over it, never in the tree. go-shared's `plant.py` was used as in
+P2.
+
+**Recorded first:** the deviation entry above; MADR rows L30 to L36; S19 and L5 amended in place; the MADR's "Owner
+rulings at P3's fifth pass, 2026-12-22", which names two readings for the owner (a reader that is not an `io.Closer`,
+L33 and L35; L35 against X4b's wait); and here P3's Files, step 6, the plant table, the exit and the rows table.
+`python3 scripts/check_records.py --check-all` exited 0.
+
+**Built** (P3's Files only):
+
+* L30: `proctree/supervisor_unix.go` records the tool's pid right after `Start`, before `duringStart` and `Watch`.
+  `reapZombieChildren` (`proctree/supervisor_linux.go`) returns at once for a leader of 0.
+* L31: `EncodeReady` and `SupervisorCommand` refuse a grace whose `Milliseconds()` is `1<<graceBits` (2^43) or more.
+* L5: `proctree/doc.go` and `fatalSignals`' comment name macOS's `kill`-sent SIGILL as the runtime's crash.
+* L32 to L36: `(*LineReader).Close() error` in `proctree/protocol_unix.go`, with a once guard (an `atomic.Bool`), the
+  reader kept as an `io.Closer` when it is one, and `Next` returning `os.ErrClosed` after it. `HostPipes`' doc names the
+  host's closes, and its unexported `linesR` is gone. The tests no longer reach through it: `TestSupervisorOutlivesHost`
+  calls `Lines.Close`, and `TestHostPipesStartedClosesEnds` bounds its `Lines` read by a timer that calls `Lines.Close`
+  (L35). The tests' cleanup closes `Lines`.
+* Tests: `TestSupervisorSigchldBeforeWatch` (a seam in `supervisor_linux_test.go` that wraps the reaper to see each
+  SIGCHLD's handling), `TestAdoptedReaperSkipsWithoutLeader`, `TestGraceBoundRoundTrip`,
+  `TestLineReaderCloseLeavesNoDescriptor`, `TestLineReaderCloseThenNext`, `TestLineReaderCloseTwice`,
+  `TestLineReaderCloseWhileNextBlocks`, `TestLineReaderCloseAfterFailedStart`.
+
+L30's two plants exist because each fix masks the other: with the pid recorded early, the skip is never reached by the
+supervisor's run, so `TestAdoptedReaperSkipsWithoutLeader` calls the reaper directly.
+
+**Red at base.**
+
+* With the new tests laid over pass 4's code, `go vet ./proctree/` exits 1 on darwin and Linux:
+  `protocol_test.go:269:18: piped.Close undefined (type *LineReader has no field or method Close)`, and seven more lines
+  like it.
+* At pass 4's code, the light gates fail:
+  * `FAIL L5 go doc ./proctree names macOS's kill-sent SIGILL as the runtime's crash`, and the same for `fatalSignals`.
+  * `FAIL S19 go doc linux/amd64: … methods missing [('LineReader', 'Close')]`, and the same on darwin and freebsd.
+* L30 and L31 in behaviour, each row's changes taken out together on the Linux machine: `plants: 3 run, 3 caught`.
+  * `RED-L30`: `supervisor_linux_test.go:151: [L30] lines [{Verb:ready …} {Verb:started … Pid:3272387 …} {Verb:wa…`, a
+    warn line in place of `exit` (plant.py cuts the line there).
+  * `RED-L30-reaper`: `supervisor_linux_test.go:172: [L30] with no leader recorded the reaper of adopted children reaped
+    the zombie child 3272524 (waitid: no child processes)`.
+  * `RED-L31`: `supervisor_test.go:1188: [L31] EncodeReady at 2^43 ms = "ready 1 id 8796093022208\n", which no
+    LineReader reads back; want an error`.
+
+**Green.**
+
+| Row | Test or gate | Host | Exit |
+| :--- | :--- | :--- | :--- |
+| every P3 row of both Unix and Linux, and P1's and P2's | `go test -race -count=1 -shuffle=on -v ./proctree/ ./agentproc/ ./clienthost/` (297 `--- PASS` lines) | the Linux machine (phase host) | 0 |
+| — | `make pre-add-check FILES=<P3's 33 Go files>`: "33 file(s) gofmt-clean; both modules linted, vetted and tested (-race -shuffle=on, uncached), tidy, govulncheck" | the Linux machine (phase host) | 0 (second run; the first exited 2 on errcheck, `protocol_unix.go:173:8`, the discarded result of `r.(io.Closer)`, rewritten as a comma-ok `if`) |
+| S17, L31 | `go test -run '^$' -fuzz '^FuzzSupervisorProtocol$' -fuzztime 60s ./proctree/`: 884,082 execs, no failure | the Linux machine (phase host) | 0 |
+| L5 (darwin), L20, S3 (darwin), R91' (darwin), S18 (darwin), L32 and L36 (darwin) | `go test -race -count=1 -run '^(TestEPERMPerMemberFallback_0087\|TestNoteExitAttach_0087\|TestSurvivorStatusReported\|TestSupervisorFatalSignalsLadder\|TestStartTimeMatchesKernel\|TestLineReaderCloseLeavesNoDescriptor\|TestLineReaderCloseAfterFailedStart)$' ./proctree/` (7 `--- PASS`) | this macOS machine | 0 |
+| L31, L33, L34, L35 (darwin) *(2026-12-22, the delta review)* | the builder's development run, `go test -count=1 -v -run '^(TestLineReaderClose.*\|TestGraceBoundRoundTrip\|TestSupervisorOutlivesHost\|TestHostPipes.*\|TestProtocolRoundTrip)$' ./proctree/`, log `dev-mac1.log` (12 `--- PASS`: `TestGraceBoundRoundTrip`, `TestLineReaderCloseThenNext`, `TestLineReaderCloseTwice`, `TestLineReaderCloseWhileNextBlocks` among them), on this pass's code before the errcheck rewrite, which does not change behaviour; L35 also in the Mac race repeat below | this macOS machine | 0 |
+| L4, L10 (Windows), L18, and P2's Windows rows | `go test -count=1 ./proctree/ ./agentproc/ ./clienthost/` (148 `--- PASS`) | a Windows laptop | 0 |
+| S12 | `make api` against `v1.38.0`: 0 incompatible, 42 compatible; "reported packages unstable, remote, proctree: 0 incompatible, not gated" | this macOS machine | 0 |
+| S19, X5, S9, L17, X19, L5 | the light gates: `go build ./...`, `go vet ./...`; the nine X5 vets (9 of 9); S19 per GOOS class (42 names and 13 methods on linux, darwin and freebsd, `LineReader.Close` included; 28 and 10 on windows; 27 and 10 on js and wasip1); the S9 grep empty; L17's `go doc`; L5's two `go doc` checks | this macOS machine | 0 |
+
+The errcheck fix came after the suite, the fuzz run, the repeat, the plants and the Mac and Windows runs. It changes
+`NewLineReader`'s body only, with the same result. The second pre-add run, which lints and runs both modules' tests
+under `-race -shuffle=on`, ran on it. The tree is byte-identical to that run's clone (`diff -rq` of `proctree/`,
+`agentproc/` and `clienthost/`, exit 0).
+
+**The race repeat** (`env GOMAXPROCS=2 go test -race -count=50`):
+
+* The Linux machine, for the changed SIGCHLD path and the new goroutine tests: `TestSupervisorSigchldBeforeWatch`,
+  `TestAdoptedReaperSkipsWithoutLeader`, `TestSubreaperReapsAdoptedDuringTree`, `TestSubreaperNeverReapsLeaderEarly`,
+  `TestLineReaderCloseWhileNextBlocks` and `TestLineReaderCloseLeavesNoDescriptor`. `ok … 339.097s`, exit 0.
+* This macOS machine (`run-heavy`): `TestLineReaderCloseWhileNextBlocks`, `TestLineReaderCloseLeavesNoDescriptor` and
+  `TestLineReaderCloseAfterFailedStart`. `ok … 54.741s`, exit 0.
+
+**Plants:** 76 of 76 caught, P3's 75 and PL-X1b's re-run, re-run in full on this pass's code.
+
+| Host | Plants | Result |
+| :--- | :--- | :--- |
+| the Linux machine (phase host) | the 70 phase-host and Linux plants | `plants: 70 run, 70 caught, 0 not caught` |
+| this macOS machine | PL-L20, PL-L17, PL-S19b, PL-L5b | `plants: 4 run, 4 caught, 0 not caught` |
+| a Windows laptop | PL-L4, PL-L18 | `plants: 2 run, 2 caught, 0 not caught` |
+
+The new plants' first failing lines:
+
+* PL-L30a: `supervisor_linux_test.go:172: [L30] with no leader recorded the reaper of adopted children reaped the zombie
+  child 3283660 (waitid: no child processes)`.
+* PL-L30b: `supervisor_linux_test.go:151: [L30] lines [… {Verb:started … Pid:3283741 …} …`.
+* PL-L31a: `[L31] EncodeReady at 2^43 ms = "ready 1 id 8796093022208\n" …`.
+* PL-L31b: `[L31] SupervisorCommand at 2^43 ms made ["proctree-sup" "--grace-ms=8796093022208" "--" "tool"] …`.
+* PL-L32: `[L32] … descriptors [14] are still open`.
+* PL-L33: `[L33] Next after Close on a pipe whose exit line was read ahead = {Verb:exit …}, <nil> …`.
+* PL-L34: `[L34] the second Close = the reader's close fails, want nil`.
+* PL-L35: `[L35] Close did not return within 5s while Next blocked: it waits for the read`.
+* PL-L36: `[L36] after a failed Start and the host's closes, descriptors [14] are still open`.
+* PL-L5b: `FAIL L5 go doc ./proctree names macOS's kill-sent SIGILL as the runtime's crash`.
+
+Breaks that the plant table does not spell out:
+
+* PL-L35 adds a `sync.Mutex` that both `Next` and `Close` hold for their whole call.
+* PL-L36 makes `Lines` `NewLineReader(io.MultiReader(linesR))`.
+* PL-L5b restores the package doc's sentence of pass 4.
+
+**Hosts.** The Linux machine that pick-host chose for a race run was the phase host. The Windows suite and the Windows
+plants went to the two Windows laptops, one each. The darwin-only tests, the Mac repeat, `make api`, the light gates
+and the macOS plants ran on this macOS machine. Nothing ran in WSL.
+
+**Not done here.** P3's code review is the coordinator's. Nothing staged; the staging list is in the builder's report.
+
+**After the delta review (2026-12-22).** The coordinator's review of this pass said commit, after three edits, with
+text only:
+
+* The owner confirmed the two readings, **"Confirm both (Recommended)"**. L33 and L35 carry dated notes, and so does the
+  MADR's fifth-pass section.
+* L35's outcome and `Close`'s doc comment were corrected. `Close` ends a blocked `Next` only on a pollable `*os.File`,
+  such as `HostPipes.Lines`' pipe end. On an `*os.File` in blocking mode the read goes on until it returns. The code
+  is unchanged.
+* The macOS passes of L31, L33, L34 and L35 are cited from `dev-mac1.log` (the row above).
+
+Re-checked once each on this macOS machine: gofmt, `go vet ./proctree/`, the S19 and L5 doc gates, check_records and
+markdownlint.

@@ -5,7 +5,9 @@ package proctree
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"slices"
+	"strings"
 	"syscall"
 	"testing"
 )
@@ -72,6 +74,73 @@ func TestStopAfterReapReturnsNil(t *testing.T) {
 	}
 }
 
+// On a Unix whose watcher reaps the leader first, Terminate and Kill send
+// nothing once it has, and End's ladder still signals the group (0064-MADR
+// L21, X5). reapFirst is installed through the watch seam before Watch, so no
+// platform watcher runs beside it; the listing is unsupported, as there, and
+// the recording system calls never signal.
+func TestReapFirstStopsSignals(t *testing.T) {
+	c, r := fakeClock(t), record(t)
+	drive(t, c, r, "wait")
+	old := watchLeader
+	watchLeader = reapFirst
+	t.Cleanup(func() { watchLeader = old })
+	withSys(t, func(s *sysOps) {
+		s.killGroup = func(int, syscall.Signal) error { return nil }
+		s.list = func(int) ([]member, error) { return nil, errors.ErrUnsupported }
+	})
+	_, tr := startWatched(t, "/bin/sh", "-c", "exit 0")
+	<-tr.Exit()
+	before := len(r.events())
+	if err := tr.Terminate(); err != nil {
+		t.Errorf("[L21] Terminate after the watcher's reap = %v, want nil", err)
+	}
+	if err := tr.Kill(); err != nil {
+		t.Errorf("[L21] Kill after the watcher's reap = %v, want nil", err)
+	}
+	// Only signal steps count: Watch emits its "exit" event once Exit is
+	// closed, so it may land after the mark above.
+	sent := slices.DeleteFunc(of(r.events()[before:], tr.pid), func(e Event) bool {
+		return !slices.Contains([]string{"group", "leader", "member"}, e.Op)
+	})
+	if len(sent) > 0 {
+		t.Fatalf("[L21] Terminate and Kill after the watcher's reap sent %v", sent)
+	}
+	tr.End(testGrace)
+	evs := of(r.events()[before:], tr.pid)
+	for _, sig := range []string{"SIGTERM", "SIGCONT", "SIGKILL"} {
+		if index(evs, "group", sig) < 0 {
+			t.Errorf("[L21] End's ladder sent no %s to the group after the watcher's reap: %v", sig, evs)
+		}
+	}
+}
+
+// When a survivor sends the reap off the call, a failed watch of the leader
+// is in Report.Err, worded as the reap words it (0064-MADR L22).
+func TestWatchErrorReportedOffCall(t *testing.T) {
+	c, r := fakeClock(t), record(t)
+	drive(t, c, r, "wait")
+	clear := withSurvivor(t)
+	watchErr := errors.New("the test's watch fails")
+	old := watchLeader
+	watchLeader = func(*Tree) error { return watchErr }
+	t.Cleanup(func() { watchLeader = old })
+	cmd, tr := startWatched(t, "sleep", "30")
+	<-tr.Exit() // the failed watch is read as the leader's exit
+	rep := tr.End(testGrace)
+	if err := cmd.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+		t.Errorf("killing the leader: %v", err)
+	}
+	clear()
+	<-tr.Reaped()
+	if !slices.Contains(rep.Survivors, survivor) {
+		t.Fatalf("[L22] no survivor, so the reap was not off the call: %+v", rep)
+	}
+	if !errors.Is(rep.Err, watchErr) || !strings.Contains(rep.Err.Error(), "watching pid") {
+		t.Fatalf("[L22] Report.Err = %v off the call after a failed watch, want the watch's error, worded as the reap words it", rep.Err)
+	}
+}
+
 // vocabulary is the hook's Event.Op list, part of the package's contract
 // (0064-MADR S19); "unlock" is StartLocked's, from the record's third phase.
 var vocabulary = []string{"group", "leader", "recheck", "member", "grace", "wait", "exit", "reap", "job", "unlock"}
@@ -113,6 +182,14 @@ func TestHookOpVocabulary(t *testing.T) {
 	gone.End(testGrace)
 	// EndGroup: recheck before each signal.
 	_ = EndGroup(1<<30, testGrace, func() error { return nil })
+	// StartLocked's goroutine: unlock, once the leader has exited.
+	lt, err := StartLocked(exec.CommandContext(t.Context(), "/bin/sh", "-c", "exit 0"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-lt.Exit()
+	lt.End(testGrace)
+	r.waitFrom(0, "unlock")
 	seen := map[string]bool{}
 	for _, e := range r.events() {
 		if e.Op == "test-end" {
@@ -123,7 +200,7 @@ func TestHookOpVocabulary(t *testing.T) {
 			t.Errorf("[S19] the op %q is not in the hook's vocabulary %v", e.Op, vocabulary)
 		}
 	}
-	for _, op := range []string{"group", "leader", "recheck", "member", "grace", "wait", "exit", "reap"} {
+	for _, op := range []string{"group", "leader", "recheck", "member", "grace", "wait", "exit", "reap", "unlock"} {
 		if !seen[op] {
 			t.Errorf("[S19] the test saw no %q event, so it proves nothing of it: %v", op, r.events())
 		}

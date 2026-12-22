@@ -56,15 +56,26 @@ var watchTree = func(cmd *exec.Cmd) (procTree, error) {
 }
 
 // reportError is the agent's error from its tree's report: the reap's error,
-// or, when the reap went on off the call because a process of the agent's
-// survived SIGKILL, an error made from the agent's own status, worded as
-// os.ProcessState words it, which is not an *exec.ExitError
-// (0064-MADR X1b); nil for an exit of status 0.
+// or a failed watch of the agent when the reap went on off the call
+// (0064-MADR L22); or, when the reap went on off the call because a process
+// of the agent's survived SIGKILL, an error made from the agent's own status,
+// worded as os.ProcessState words it, " (core dumped)" included (L16), which
+// is not an *exec.ExitError (X1b); nil for an exit of status 0. A report with
+// survivors and neither status nor error, whose agent is itself a survivor,
+// is an error saying its status is unknown, never success (L22).
 func reportError(r proctree.Report) error {
-	if r.Err != nil || r.Status == nil {
+	if r.Err != nil {
 		return r.Err
 	}
+	if r.Status == nil {
+		if len(r.Survivors) > 0 { // L22: never an invented success
+			return &statusError{text: "the agent's exit status is unknown: it had not exited when its process group was killed"}
+		}
+		return nil
+	}
 	switch s := *r.Status; {
+	case !s.Exited && s.CoreDumped: // L16
+		return &statusError{text: "signal: " + s.Signal.String() + " (core dumped)"}
 	case !s.Exited:
 		return &statusError{text: "signal: " + s.Signal.String()}
 	case s.Code != 0:

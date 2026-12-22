@@ -118,6 +118,7 @@ type Process struct {
 	ended       error // ErrTerminated or ErrKilled, when Close ended the agent so
 	exitedFirst bool  // the connection was still open when the agent's exit was seen
 	returned    bool  // Wait has returned once
+	result      error // Wait's error, made at its first return and returned by every later one
 
 	// goroutines counts the watcher and the monitor, which Wait waits for.
 	goroutines sync.WaitGroup
@@ -447,12 +448,27 @@ func (p *Process) Wait() error {
 	p.drainOnce.Do(p.drainTaps)
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.returned = true
+	if !p.returned { // L24: made once, at the first return, and the same error after
+		p.result = p.agentError()
+		p.returned = true
+	}
+	return p.result
+}
+
+// waitError is Wait's error: the one it returned, once it has returned, and
+// otherwise the error it would make now
+// (0064-MADR-export-the-process-tree-and-supervisor.md, L24). The caller
+// holds mu.
+func (p *Process) waitError() error {
+	if p.returned {
+		return p.result
+	}
 	return p.agentError()
 }
 
-// agentError is the error Wait returns, made from what the watcher recorded,
-// so it is final once done is closed. The caller holds mu.
+// agentError is the error Wait returns, made from what the watcher recorded
+// once done is closed, with the stderr tail as it then is. The caller holds
+// mu.
 func (p *Process) agentError() error {
 	var err error
 	switch {
@@ -469,8 +485,11 @@ func (p *Process) agentError() error {
 	default:
 		err = fmt.Errorf("%w: %w", p.ended, p.waitErr)
 	}
-	// The tail is final: Cmd.Wait has returned, and with it os/exec's copy to
-	// the tail's writer.
+	// The tail is final once the agent's tree is reaped, when Cmd.Wait has
+	// returned, and with it os/exec's copy to the tail's writer: at done,
+	// unless a process of the agent's survived SIGKILL, when the reap and that
+	// copy go on after done (0064-MADR X1b, L17). Wait keeps the error it made
+	// first (L24).
 	if err != nil && p.joinStderr && p.stderr != nil {
 		if tail := p.stderr.tail(); tail != "" {
 			err = errors.Join(err, &StderrError{Tail: tail})
@@ -480,8 +499,11 @@ func (p *Process) agentError() error {
 }
 
 // StderrTail returns the end of the agent's standard error that
-// Command.StderrTail and StderrTailLines kept, final once Wait has returned:
-// empty when neither is set, and for an InProcess agent, which has no
+// Command.StderrTail and StderrTailLines kept, final once the agent's tree is
+// reaped: by Wait's return, unless a process of the agent's survived SIGKILL,
+// when the reap, and os/exec's last copy into the tail, go on after Wait
+// returns (0064-MADR-export-the-process-tree-and-supervisor.md, X1b, L17). It
+// is empty when neither cap is set, and for an InProcess agent, which has no
 // standard error (0042-MADR-in-process-agent-runner.md, item 3).
 func (p *Process) StderrTail() string {
 	if p.stderr == nil {
@@ -675,7 +697,7 @@ func (p *Process) waitBounded(ctx context.Context) error {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return errors.Join(append(errs, p.agentError())...)
+	return errors.Join(append(errs, p.waitError())...)
 }
 
 // stop runs Close's steps once.

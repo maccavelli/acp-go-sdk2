@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"syscall"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 // ErrProofFailed is wrapped in EndGroup's Report.Err, with proof's error,
@@ -27,13 +29,18 @@ var ErrProofFailed = errors.New("proctree: the group's proof failed")
 // error nothing more is sent, and Report.Err wraps ErrProofFailed with it.
 // EndGroup never waits on or reaps a process. It refuses, sending nothing and
 // calling no proof, a pgid of 1 or less, which a group signal would carry far
-// beyond one group, and a nil proof.
+// beyond one group, a nil proof, and this process's own group, or any group
+// when its own cannot be read (0064-MADR-export-the-process-tree-and-supervisor.md,
+// L23).
 func EndGroup(pgid int, grace time.Duration, proof func() error) Report {
 	switch {
 	case pgid <= 1:
 		return Report{Err: fmt.Errorf("proctree: EndGroup: process group %d refused: a signal to it reaches beyond one group", pgid)}
 	case proof == nil:
 		return Report{Err: errors.New("proctree: EndGroup: no proof")}
+	}
+	if own, err := unix.Getpgid(0); err != nil || own == pgid { // L23: never this process's own group
+		return Report{Err: errors.Join(fmt.Errorf("proctree: EndGroup: process group %d refused: it is this process's own, or this process's cannot be read", pgid), err)}
 	}
 	var r Report
 	gone := func() bool { return true } // no leader of this process's to wait for

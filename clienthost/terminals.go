@@ -314,7 +314,10 @@ func (term *terminal) readOutput() {
 // L8), ends what is left of its process tree and reaps it (X1). It waits up
 // to exitDrain for the rest of its output before it records the exit. With a
 // process that survives SIGKILL the reap goes on off the call, and the exit
-// recorded is the command's own status from the tree's report (X1b).
+// recorded is the command's own status from the tree's report (X1b), and is
+// unknown, neither code nor signal, when the report has no status or a
+// failed watch (L25); with the reap on the call, the exit is the command's
+// ProcessState, whatever the report's error joins.
 func (term *terminal) wait() {
 	<-term.tree.Exit()
 	term.mu.Lock()
@@ -328,13 +331,12 @@ func (term *terminal) wait() {
 	case <-term.read:
 	case <-t.C:
 	}
-	var ee *exec.ExitError
 	switch {
 	case len(r.Survivors) > 0: // the reap goes on off the call: ProcessState is not the terminal's to read
-		if r.Status != nil {
+		if r.Status != nil && r.Err == nil { // L25: a failed watch leaves the exit unknown
 			term.status = waitStatus(*r.Status)
 		}
-	case r.Err == nil || errors.As(r.Err, &ee):
+	default: // L25: the reap's own status, whatever the report's error joins
 		term.status = exitStatus(term.cmd.ProcessState)
 	}
 	close(term.done)

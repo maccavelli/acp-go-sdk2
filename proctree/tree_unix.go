@@ -70,6 +70,16 @@ type Tree struct {
 	mu     sync.Mutex
 	reaped bool
 	ended  bool
+	// leaderReaped is set where the watcher reaps the leader itself, before
+	// End (reapFirst, 0087 R38): Terminate and Kill send nothing from then on,
+	// and the ladder, which does not read it, still signals the group
+	// (0064-MADR-export-the-process-tree-and-supervisor.md, L21).
+	leaderReaped bool
+
+	// beforeReap, when set, runs before the leader's reap, on End's call or
+	// off it: the supervisor's rounds over the children it adopted (0087 R63,
+	// R85).
+	beforeReap func()
 
 	// Set by the watcher before exit is closed: a failed watch of the
 	// leader's exit, read as its exit; the leader's status, where the watch
@@ -97,11 +107,33 @@ func Watch(cmd *exec.Cmd, _ ...Option) (*Tree, error) {
 	}
 	t := &Tree{proc: cmd.Process, pid: cmd.Process.Pid, cmd: cmd, exit: make(chan struct{}), reapedc: make(chan struct{})}
 	go func() {
-		t.watchErr = watchExit(t)
+		t.watchErr = watchLeader(t)
 		close(t.exit)
 		emit(Event{Op: "exit", Pid: t.pid}) // once Exit is closed
 	}()
 	return t, nil
+}
+
+// watchLeader watches the leader's exit: watchExit, per system. A test
+// replaces it before Watch (0064-MADR L21, L22).
+var watchLeader = watchExit
+
+// reapFirst is the whole watch on a Unix with no wait that leaves the leader
+// unreaped in this package (0087 R38): it reaps the leader through Wait,
+// takes the status from its ProcessState, and marks the leader reaped under
+// the tree's lock, so that Terminate and Kill send nothing from then on. End's
+// ladder, which does not read the mark, still signals the group (0064-MADR
+// L21, X5).
+func reapFirst(t *Tree) error {
+	t.waitErr = t.cmd.Wait()
+	t.waited = true
+	if ps := t.cmd.ProcessState; ps != nil {
+		t.status = statusOfState(ps)
+	}
+	t.mu.Lock()
+	t.leaderReaped = true
+	t.mu.Unlock()
+	return nil
 }
 
 // Attach is the tree of a process started after Prepare, whose leader the
@@ -125,8 +157,8 @@ func (t *Tree) Reaped() <-chan struct{} { return t.reapedc }
 
 // Terminate sends SIGTERM to the group, falling back to each member this
 // process may signal when the group signal is refused (0087 R41, R83). Once
-// End has returned or the leader has been reaped it sends nothing and
-// returns nil.
+// End has returned or the leader has been reaped, on End's call, off it, or
+// by the watcher where it reaps first, it sends nothing and returns nil.
 func (t *Tree) Terminate() error { return t.signal(syscall.SIGTERM, nil) }
 
 // Kill sends SIGKILL to the group, as Terminate sends SIGTERM, and to the
@@ -137,6 +169,9 @@ func (t *Tree) Kill() error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.ended || t.reaped { // L14, R39: Kill too sends nothing then
+		return nil
+	}
+	if t.leaderReaped { // L21: the watcher reaped the leader itself
 		return nil
 	}
 	gerr := t.signalLocked(syscall.SIGKILL, nil)
@@ -182,7 +217,10 @@ func (t *Tree) ladder(grace time.Duration) Report {
 		_ = t.signal(syscall.SIGKILL, &r) //nolint:errcheck // as above
 		if !waitEmpty(pg, WaitDelay, "wait", &r, true, t.exited) {
 			r.Survivors = t.survivors(pg)
-			r.Status = t.exitStatus() // R91: known though the reap goes on off the call
+			r.Status = t.exitStatus()            // R91: known though the reap goes on off the call
+			if t.exited() && t.watchErr != nil { // L22: read once Exit is closed, which its write precedes
+				r.Err = fmt.Errorf("proctree: watching pid %d: %w", t.pid, t.watchErr)
+			}
 			go t.reapWhenGone(pg)
 			return r
 		}
@@ -248,6 +286,9 @@ func (t *Tree) reapWhenGone(pg int) {
 // waits for it (0087 R39, R40).
 func (t *Tree) reap() error {
 	<-t.exit
+	if t.beforeReap != nil {
+		t.beforeReap()
+	}
 	t.mu.Lock()
 	t.reaped = true
 	emit(Event{Op: "reap", Pid: t.pid})
@@ -268,6 +309,9 @@ func (t *Tree) signal(sig syscall.Signal, r *Report) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.reaped || t.ended { // R39, L14: never after the reap, nor after End
+		return nil
+	}
+	if t.leaderReaped && r == nil { // L21: Terminate, not the ladder, after the watcher's own reap
 		return nil
 	}
 	return t.signalLocked(sig, r)

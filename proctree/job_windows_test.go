@@ -174,13 +174,18 @@ func TestReleaseClosesJobOnce(t *testing.T) {
 		return tr
 	}
 	tree() // the first tree's one-off handles, such as kernel32's, are not counted
-	before := handleCount(t)
+	before, jobs := handleCount(t), jobHandles.Load()
 	var last *Tree
 	for range 50 {
 		last = tree()
 	}
-	if after := handleCount(t); after >= before+50 {
-		t.Fatalf("[X4] 50 released trees left %d handles open (%d before, %d after): the job's handle is not closed", after-before, before, after)
+	// The job handles this package holds are counted exactly, with an
+	// allowance of 0; the process's own handle count moves with the runtime's
+	// threads, so it is only logged (0064-MADR L18).
+	after := handleCount(t)
+	t.Logf("50 released trees: the process's handles %d before, %d after (delta %d)", before, after, after-before)
+	if left := jobHandles.Load() - jobs; left != 0 {
+		t.Fatalf("[X4,L18] 50 released trees left %d job handles open: a job's handle is not closed", left)
 	}
 	if err := last.Kill(); err != nil {
 		t.Fatalf("[X4] Kill after Release = %v, want nil", err)

@@ -10,8 +10,11 @@ import (
 // Report is what End did, and what it could not do, as a value its caller
 // reads.
 //
-// Err is the leader's wait error when End reaped it, nil when the reap goes
-// on off the call (0087 R84, R92). Status is the leader's wait status once it
+// Err is the leader's wait error when End reaped it. When the reap goes on
+// off the call (0087 R84, R92) it is nil, unless the watch of the leader's
+// exit failed: then, on Unix, it is that failure, worded as the reap words
+// it, "proctree: watching pid <n>: …"
+// (0064-MADR-export-the-process-tree-and-supervisor.md, L22). Status is the leader's wait status once it
 // has exited by the time End returns, whether or not the reap went off the
 // call, and nil while it still runs: never an invented 0 (0087 R91).
 // Unsignalled are the members of another user a group signal could not reach

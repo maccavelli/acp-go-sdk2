@@ -11,15 +11,8 @@ import (
 // leaves the leader unreaped in this package (0087 R38): the reap comes
 // first here, and End then runs the whole ladder with the listing
 // unsupported, which is R82's fail-safe (0064-MADR X5). The status is the
-// reap's.
-func watchExit(t *Tree) error {
-	t.waitErr = t.cmd.Wait()
-	t.waited = true
-	if ps := t.cmd.ProcessState; ps != nil {
-		t.status = statusOfState(ps)
-	}
-	return nil
-}
+// reap's, and Terminate and Kill send nothing once it is done (L21).
+func watchExit(t *Tree) error { return reapFirst(t) }
 
 // listGroup cannot list a group here; the ladder fails safe (0087 R82).
 func listGroup(int) ([]member, error) { return nil, errors.ErrUnsupported }

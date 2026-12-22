@@ -151,8 +151,9 @@ func (t *fakeTimer) Stop() bool {
 // group, checked again at once before a signal), "member" (a signal to one
 // member, after its recheck), "grace" (the grace begun after SIGTERM), "wait"
 // (the wait begun after SIGKILL), "exit" (the leader's exit seen, unreaped),
-// "reap" (the leader reaped) and "job" (a Windows job terminated). Sig names
-// the signal of a signal step, such as "SIGTERM".
+// "reap" (the leader reaped), "job" (a Windows job terminated) and "unlock"
+// (StartLocked's goroutine released its thread). Sig names the signal of a
+// signal step, such as "SIGTERM".
 type Event struct {
 	Op  string
 	Pid int

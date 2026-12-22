@@ -5,6 +5,7 @@ package proctree_test
 import (
 	"bufio"
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"strconv"
@@ -20,7 +21,26 @@ import (
 // "child" sleeps.
 const helperEnv = "PROCTREE_HELPER"
 
+// afterHookEnv marks a supervisor's run: the host's code after IfAsked says
+// so on standard error and exits 3, which IfAsked must never let it reach
+// under the sentinel (0064-MADR-export-the-process-tree-and-supervisor.md, S4).
+const afterHookEnv = "PROCTREE_AFTER_HOOK"
+
+// TestMain calls IfAsked first, as a host's main does, with the tests'
+// Config, so that this test binary, re-executed through SupervisorCommand,
+// is the supervisor; under the sentinel it first sets a hook that writes each
+// event to fd 2, the host's log (0064-MADR L15).
 func TestMain(m *testing.M) {
+	if _, ok := os.LookupEnv(proctree.SupervisorTestConfig.Sentinel); ok {
+		proctree.SetHook(func(e proctree.Event) {
+			_, _ = fmt.Fprintf(os.Stderr, "hook %s %d %s\n", e.Op, e.Pid, e.Sig)
+		})
+	}
+	proctree.IfAsked(proctree.SupervisorTestConfig)
+	if os.Getenv(afterHookEnv) != "" {
+		_, _ = os.Stderr.WriteString("the host's code after IfAsked ran\n")
+		os.Exit(3)
+	}
 	switch os.Getenv(helperEnv) {
 	case "parent":
 		child := exec.CommandContext(context.Background(), os.Args[0])
@@ -111,4 +131,43 @@ func TestKillReachesGrandchild(t *testing.T) {
 	if !gone(child) {
 		t.Fatalf("[S3] grandchild %d outlived Kill", child)
 	}
+}
+
+// IfAsked panics on an invalid Config, before it reads the environment, on
+// Unix and on Windows alike (0064-MADR L10).
+func TestConfigValidated(t *testing.T) {
+	long := proctree.SupervisorTestConfig
+	long.Name = strings.Repeat("n", 16)
+	fifteen := proctree.SupervisorTestConfig
+	fifteen.Name = strings.Repeat("n", 15)
+	cases := map[string]proctree.Config{"16-byte Name": long}
+	for _, field := range []string{"Sentinel", "LeadingFlag", "Name", "BuildID"} {
+		c := proctree.SupervisorTestConfig
+		switch field {
+		case "Sentinel":
+			c.Sentinel = ""
+		case "LeadingFlag":
+			c.LeadingFlag = ""
+		case "Name":
+			c.Name = ""
+		case "BuildID":
+			c.BuildID = nil
+		}
+		cases["empty "+field] = c
+	}
+	for name, c := range cases {
+		if !panics(func() { proctree.IfAsked(c) }) {
+			t.Errorf("[L10] IfAsked with %s did not panic", name)
+		}
+	}
+	if panics(func() { proctree.IfAsked(fifteen) }) {
+		t.Errorf("[L10] IfAsked with a 15-byte Name panicked")
+	}
+}
+
+// panics reports whether f panics.
+func panics(f func()) (p bool) {
+	defer func() { p = recover() != nil }()
+	f()
+	return false
 }

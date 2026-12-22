@@ -259,14 +259,21 @@ func pipe(t *testing.T) (r, w *os.File) {
 
 // ended reports whether every holder of the pipe's writing end has ended:
 // the read returns end of file. It is read once the terminal's exit is
-// recorded, after End, whose SIGKILL and wait leave no live member; a
-// leftover End did not end holds the read for its ten minutes, and the test
-// fails at go test -timeout.
+// recorded, after End, whose SIGKILL and wait leave no live member, so the
+// end of file is already due: a read deadline of 5 s bounds it, and a
+// leftover End did not end fails the test with its [X1] line, not at go test
+// -timeout (0064-MADR-export-the-process-tree-and-supervisor.md, L19).
 func ended(t *testing.T, r *os.File) bool {
 	t.Helper()
+	if err := r.SetReadDeadline(time.Now().Add(readBound)); err != nil {
+		t.Fatalf("setting the read deadline: %v", err)
+	}
 	n, err := io.Copy(io.Discard, r)
 	return n == 0 && err == nil
 }
+
+// readBound bounds a read whose end of file is already due (0064-MADR L19).
+const readBound = 5 * time.Second
 
 // TestTerminalLeftoverIgnoringTermDies requires a member of the command's
 // group that ignores SIGTERM to end when the command exits of itself: End,
@@ -388,6 +395,69 @@ func TestTerminalExitWithSurvivor(t *testing.T) {
 	case <-fake.Reaped():
 		t.Error("[X1b] Reaped closed: the survivor proves nothing")
 	default:
+	}
+}
+
+// reportTree stands for a tree whose End gives what end makes of the real
+// tree's own report: the real End runs, so the command is reaped on the call
+// unless end names a survivor, and Reaped is the real tree's.
+type reportTree struct {
+	procTree
+	end func(proctree.Report) proctree.Report
+}
+
+func (s *reportTree) End(grace time.Duration) proctree.Report { return s.end(s.procTree.End(grace)) }
+
+// TestTerminalUnknownExit requires the terminal's exit to be unknown, with
+// neither ExitCode nor Signal set, when the reap went off the call and the
+// report has no status or a failed watch; and, when the reap was on the
+// call, the command's own status from its ProcessState, though the report's
+// Err joins a failed watch (0064-MADR L25). It is not parallel: it replaces
+// watchTree.
+func TestTerminalUnknownExit(t *testing.T) {
+	if !proctree.HasGroups {
+		t.Skip("a survivor of SIGKILL: Unix")
+	}
+	watchErr := errors.New("proctree: watching pid 1: the watch failed")
+	code := func(c uint32) *uint32 { return &c }
+	for _, c := range []struct {
+		name   string
+		script string
+		end    func(proctree.Report) proctree.Report
+		want   *uint32
+	}{
+		{"off the call, no status", "exit 3", func(proctree.Report) proctree.Report {
+			return proctree.Report{Survivors: []int{1 << 30}}
+		}, nil},
+		{"off the call, a failed watch", "exit 3", func(proctree.Report) proctree.Report {
+			return proctree.Report{Err: watchErr, Status: &proctree.WaitStatus{Code: 3, Exited: true}, Survivors: []int{1 << 30}}
+		}, nil},
+		{"on the call, a failed watch", "exit 0", func(r proctree.Report) proctree.Report {
+			r.Err = errors.Join(watchErr, r.Err)
+			return r
+		}, code(0)},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			old := watchTree
+			t.Cleanup(func() { watchTree = old })
+			watchTree = func(cmd *exec.Cmd) (procTree, error) {
+				tr, err := old(cmd)
+				if err != nil {
+					return nil, err
+				}
+				return &reportTree{procTree: tr, end: c.end}, nil
+			}
+			terms := shTerminals(t, c.script, nil, nil)
+			exit := waitExit(t, terms, create(t, terms, "sh", nil))
+			switch {
+			case exit.Signal != nil:
+				t.Errorf("[L25] WaitForTerminalExit's Signal = %q, want none", *exit.Signal)
+			case c.want == nil && exit.ExitCode != nil:
+				t.Errorf("[L25] WaitForTerminalExit's ExitCode = %d, want none: the exit is unknown", *exit.ExitCode)
+			case c.want != nil && (exit.ExitCode == nil || *exit.ExitCode != *c.want):
+				t.Errorf("[L25] WaitForTerminalExit = %+v, want the command's own exit code %d", exit, *c.want)
+			}
+		})
 	}
 }
 
