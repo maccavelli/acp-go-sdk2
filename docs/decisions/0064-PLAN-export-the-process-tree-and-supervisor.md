@@ -1,0 +1,564 @@
+---
+status: in-progress
+date: 2026-12-21
+associated-madr: "0064-MADR-export-the-process-tree-and-supervisor.md"
+---
+
+# Implement 0064: export the process tree, the ladder and the supervisor
+
+Associated MADR: [0064-MADR-export-the-process-tree-and-supervisor.md](0064-MADR-export-the-process-tree-and-supervisor.md)
+
+*(Record pass 2, 2026-12-19: rewritten with the MADR's record pass 2. Phases re-cut so that no phase exports a name that does
+not exist yet; heavy runs routed through the host queues; local runs, not CI, are each phase's exit; a plant table per phase
+with a host per plant; rows and tests one-to-one. Pass 1's defects and their fixes are listed in the MADR's "Record pass 2,
+2026-12-19".)*
+
+*(Record pass 3, 2026-12-21: amended with the MADR's record pass 3, the owner's rulings D1 to D7 of 2026-12-21 quoted there.
+The host plan is re-cut by D6 (**"One host per phase + OS tests (Recommended)"**): one host per phase plus only the
+OS-specific tests and plants on their own OS, and P4's three-host `-race` run before the push and the tag; pass 2's host plan
+is struck through below. New rows R91', R92', U18 and X1b land in P2, U71b and X11b in P3; `scripts/check_api.py` joins P1
+(D7); 37 plants are added to the phase tables; m10 and m11 are applied in P2's Files and P4. ~~Row X4b is open: P2 does not
+start until the owner has decided it.~~)*
+
+*(2026-12-21: the owner decided X4b, **"Release waits for End (Recommended)"**, and accepted the MADR, **"Accept; build it
+(Recommended)"**. X4b's two Windows tests and two Windows plants join P2; this PLAN is `in-progress`. Entries in the
+execution record.)*
+
+## Goal
+
+Ship the exported `proctree` package the MADR decides — the tree start, the ladder on gobble's API with `agentproc` and
+`clienthost` moved onto it, and the supervisor with its hook, both halves of its protocol and its codec — with every decided
+row tested, every moved plant caught on its host in its phase and again at the tag candidate, and both consumers run against
+the candidate. The owner tags `v1.39.0` (or the next free minor) when P4 says so. gobble-cli's 0087 P3 starts only after that
+tag exists.
+
+## Scope
+
+**Preconditions.** The MADR is `accepted`. The owner approves this PLAN and says `proceed`, `execute the plan` or `do phase N`.
+This pair, the two dated notes to 0041 and 0029, and the index rows are committed alone (the bootstrap exception); everything
+else lands in its phase, committed by the owner or under the owner's word. `0063-PLAN-pin-go-1-27-5-and-floor-1-26-12.md`
+Phase 3 is committed before P2 starts (MADR X19).
+
+**Paths outside this repository.** A checkout of gobble-cli at `1a9ae0f` or later, written `<gobble-cli>` here, and one of
+go-shared at `8c381df` or later, written `<go-shared>`, for its plant runner `<go-shared>/scripts/plant.py`. Their absolute
+paths are given in each builder's brief and recorded in the execution record only as `<gobble-cli>` and `<go-shared>`; no
+real-machine path is committed. A scratch directory outside the tree, `<scratch>`, holds every plant clone and the consumer
+run.
+
+**Files changed (by phase).**
+
+| Phase | Files |
+| :--- | :--- |
+| 0 | none (the execution record) |
+| 1 | `internal/proctree/*` → `proctree/*` (moved); `proctree/doc.go` (new, merging `proctree.go`'s doc); `proctree/options.go` (new: `Option`, `WithBreakaway`, `WithSession`); `proctree/tree_unix.go`, `proctree/tree_windows.go`, `proctree/tree_other.go` (`Prepare` with options; the `Tree` keeps acp's shapes until P2); `proctree/prepare_test.go` (new: X3, U6); `agentproc/tree.go`, `agentproc/agentproc.go`, `agentproc/abandon_test.go`, `agentproc/tree_test.go`, `agentproc/tree_windows_test.go`, `clienthost/terminals.go`, `clienthost/terminals_test.go` (the import path only); *(pass 3, D7)* `scripts/check_api.py` (`"proctree"` added to `REPORTED`, with its comment citing this pair; it must land with the move, since a reported package missing from the tree is a tool error), `scripts/test_check_api.py` (`test_proctree_is_reported_and_not_gated`) |
+| 2 | from `<gobble-cli>/internal/proctree` at the recorded sha, merged, not copied over: `tree_unix.go` (the ladder into P1's file), `tree_linux.go`, `tree_darwin.go`, `seams.go`, `tree_other.go` → `tree_unix_other.go` (`unix && !linux && !darwin`); acp's `tree_other.go` → `tree_none.go` (`!unix && !windows`, the full API); `tree_windows.go` (`Watch`, `End`, `Release`, `Exit`, `Reaped`, the job's breakaway an option, the wait handle from `WithHandle`); tests `tree_test.go`, `alive_unix_test.go`, `alive_windows_test.go`, `ladder_0087_unix_test.go`, `ladder_0087_linux_test.go`, `ladder_0087_darwin_test.go`, `job_0087_windows_test.go` (ported; the last's env var renamed `PROCTREE_0087_JOB`), `tree_watch_test.go` (new: S20, X3, X6-X9), `job_windows_test.go` (new: S2, U5, X2, X4, L6; *2026-12-21:* X4b); `agentproc/agentproc.go`, `agentproc/inprocess.go`, `agentproc/tree.go`, `agentproc/agentproc_test.go`, `agentproc/child_unix_test.go` (the `parent-stderr-escape` mode), `agentproc/watch_test.go` (new, X1); `clienthost/terminals.go`, `clienthost/terminals_test.go`, `clienthost/terminals_windows_test.go` (new, L7); *(pass 3)* `agentproc/abandon_test.go` (m10: its `attachTree` replacement, a `func(*exec.Cmd) (*proctree.Tree, error)` at `abandon_test.go:25`-`:27`, follows `watchTree`'s `Watch` signature); `proctree/report.go` (new: `Report` with `Status`, `WaitStatus`, built on every GOOS, R91'); `proctree/group_unix.go`, `proctree/group_none.go` (new: `EndGroup`, `ErrProofFailed`, U18); `proctree/group_test.go` (new: U18); `proctree/status_test.go` (new: R91', L13, L14, S19's `TestHookOpVocabulary`); `proctree/job_windows_test.go` gains R92'; `agentproc/watch_test.go` and `clienthost/terminals_test.go` gain X1b |
+| 3 | `proctree/protocol_unix.go`, `proctree/protocol_test.go`, `proctree/fuzz_test.go`, `proctree/supervisor_unix.go`, `proctree/supervisor_linux.go`, `proctree/supervisor_other.go`, `proctree/host_unix.go` (`SupervisorCommand`, `HostPipes`), `proctree/start_unix.go` (`StartLocked`), `proctree/starttime_linux.go`, `proctree/starttime_darwin.go`, `proctree/starttime_other.go`, `proctree/supervisor_test.go`, `proctree/supervisor_linux_test.go`, `proctree/supervisor_windows_test.go`; `proctree/tree_test.go` (its `TestMain` grows the supervisor's dispatch) *(pass 3: and sets L15's hook before `IfAsked`)*; *(pass 3)* `proctree/supervisor_inproc_test.go` (new, package `proctree`: the run driven through its unexported entry on the fake clock, X11b, R91'); `proctree/start_unix.go` with U71b's signature |
+| 4 | `docs/README.md` (two rows), `docs/architecture.md` (the `proctree` section), `CHANGELOG.md` (`Unreleased`), `docs/decisions/0041-MADR-…` and `0029-MADR-…` (if not already in the bootstrap commit), this pair's status, this PLAN's execution record; `docs/reports/NNNN-REPORT-release-notes-v1-39-0.md` (the release notes, its number from `--next` when written) |
+
+**Not changed.** The schema; `cmd/generate`; CI's triggers and jobs (0063 Phase 3 changes the matrix, not this PLAN);
+`go.mod`'s requirements (`golang.org/x/sys` v0.49.0 is already required, `go.mod:9`); `agentproc`'s and `clienthost`'s
+exported API.
+
+**Out of scope.** Any gobble-cli change (its 0087 P3 consumes the tag; X7's clock move and X10's dated note are gobble's);
+gobble's registry, ledger, sweep, views, exit set; a Windows supervisor (S8); surfacing `Report` in `agentproc` or `clienthost`
+(a follow-up); running the ladder on a FreeBSD host (no such host: X5 is vetted, not run); `GOMAXPROCS`/`FreeOSMemory` cuts
+(0087 R77, R78, not taken).
+
+## Host plan
+
+*(Record pass 3, 2026-12-21: pass 2's host plan, struck through below, ran three hosts in every phase against the fleet
+rulings of 2026-12-20 and 2026-12-21; the owner's D6, **"One host per phase + OS tests (Recommended)"**, replaces it.)*
+
+~~One heavy run per host at a time. Every heavy run on this macOS machine goes through
+`~/.agents/skills/available-dev-hosts/scripts/run-heavy -- <cmd>`; every Linux run through
+`~/.agents/skills/available-dev-hosts/scripts/run-on-host --need linux --no-wsl [--race] -- <cmd>` on the native Linux
+machine, never a WSL distro; every Windows run through `run-on-host --need windows -- <cmd>` on the native Windows laptop.
+A builder that dispatches more than one heavy run serialises them per host. A plant run is started from its scratch clone's
+directory.~~
+
+~~Pass 2's host table. This macOS machine: `run-heavy -- make pre-add-check FILES=…`; `run-heavy -- go test -race -count=1
+./proctree/ ./agentproc/ ./clienthost/`; the repeat runs; the darwin plants; the GOOS vets (light). The native Linux machine:
+`run-on-host --need linux --no-wsl --race -- go test -race -count=1 ./proctree/ ./agentproc/ ./clienthost/`; `-shuffle=on`;
+the repeat runs; the Linux plants. The native Windows laptop: `run-on-host --need windows -- go test -count=1 ./proctree/
+./agentproc/ ./clienthost/`; the Windows plants.~~
+
+~~**The repeat rule** for every new goroutine or timer test (the owner's standing rule): before its phase's commit,
+`run-heavy -- env GOMAXPROCS=2 go test -race -count=50 -run '<the new tests>' ./<pkg>/` on this machine, and
+`run-on-host --need linux --no-wsl --race -- env GOMAXPROCS=2 go test -race -count=50 -run '<the new tests>' ./<pkg>/`.~~
+
+One heavy run per host at a time; a builder that dispatches more than one serialises them per host; a plant run is started
+from its scratch clone's directory; never a WSL distro (`--no-wsl` on every Linux run). Each phase names, in its execution
+record, the host each run landed on. `run-on-host` and `run-heavy` below are
+`~/.agents/skills/available-dev-hosts/scripts/run-on-host` and `.../run-heavy`.
+
+| Who | Host | Runs, per phase |
+| :--- | :--- | :--- |
+| **The phase host** | one host chosen by pick-host in the fleet's form for a race run, `run-on-host --need linux --no-wsl --race -- <cmd>` (today the native Linux machine) | `make pre-add-check FILES=…` (lint, `-race`, tidy, `govulncheck`); `go test -race -count=1 -shuffle=on ./proctree/ ./agentproc/ ./clienthost/`, which runs every portable, both-Unix and Linux-only test; every plant whose Host is "phase host" or "Linux" |
+| darwin-specific | this macOS machine, `run-heavy -- <cmd>` | `go test -race -count=1 -run '<the darwin-only tests>' ./proctree/` (the `ladder_0087_darwin_test.go` tests, and the R91' test `TestSurvivorStatusReported`, whose status source on darwin is its own); the plants whose Host is "macOS"; the GOOS vets and `go doc` gates (light, no queue needed) |
+| Windows-specific | one native Windows laptop, `run-on-host --need windows -- <cmd>` (pick-host chooses between the two) | `go test -count=1 -run '<the Windows-only tests>' ./proctree/ ./agentproc/ ./clienthost/`; the plants whose Host is "Windows" |
+| the repeat rule | this macOS machine, `run-heavy` | for every new goroutine or timer test, before its phase's commit: `run-heavy -- env GOMAXPROCS=2 go test -race -count=50 -run '<the new tests>' ./<pkg>/`; the Linux leg runs once, in P4's pre-push run (program rule of 2026-12-20) |
+| **P4 only** | the three hosts | the full-module `-race` run before the push and the tag (P4 step 3b) |
+
+In the plant tables, "phase host" replaces pass 2's "macOS, Linux" for a plant whose code is common to both Unix systems; a
+plant whose break is in darwin's or Linux's or Windows's own file keeps that OS. No wall-clock deadline decides a result: a
+timing test waits on an event or on the fake clock.
+
+## Implementation Steps
+
+### P0. Re-ground (read only)
+
+1. `git status --porcelain` — clean apart from this pair's files; record `git log --oneline -1`.
+2. `python3 scripts/check_records.py --next` prints the next free number (`0065` while this pair is the newest record);
+   `--check-all` exits 0.
+3. `go version` prints `go1.27.5`; `go list -m -f '{{.GoVersion}}'` prints `1.27.5` once 0063 Phase 3 is committed — before
+   it, P0 may run, but P2 may not start (X19).
+4. `git -C <gobble-cli> rev-parse --short HEAD` is `1a9ae0f` or a descendant whose `git diff --stat 1a9ae0f HEAD --
+   internal/proctree` is empty; record the sha. A difference is a deviation: stop.
+5. `<go-shared>/scripts/plant.py` exists; record go-shared's sha.
+6. Read at HEAD every line the MADR cites in this repository (`internal/proctree/*`; `agentproc/agentproc.go:249`-`:294`,
+   `:327`-`:358`, `:655`-`:712`; `agentproc/agentproc_test.go:225`-`:283`; `agentproc/agentproc_unix_test.go:88`-`:160`;
+   `clienthost/terminals.go:120`-`:334`; *pass 3:* `scripts/check_api.py:60`-`:65`, `agentproc/abandon_test.go:25`-`:27`,
+   `agentproc/agentproc.go:415`-`:445`) and in `<gobble-cli>` (`internal/proctree/*.go`; the 0087 rows the U rows cite).
+   `git grep -n 'internal/proctree' -- '*.go'` lists seven files. The S9 grep over `<gobble-cli>`'s seven non-test files
+   counts 13 hits.
+7. `make help` lists `pre-add-check`, `api`, `check-records`, `lint`, `markdownlint`.
+
+Exit: no blocker; every citation read at HEAD; a difference is a deviation: stop.
+
+### P1. The package moves and `Prepare` widens
+
+1. `git mv internal/proctree proctree`; update the seven importing files; `git grep -n 'internal/proctree' -- '*.go'` empty
+   (S1).
+2. `proctree/doc.go`: the package comment (`Stability: beta`; the three layers; the test seams; rows cited as `0087 R<n>`;
+   the host's `init` contract, L3), merging `proctree.go`'s comment.
+3. `Option`, `WithBreakaway()`, `WithSession()`; `Prepare(cmd, opts...) error` keeping acp's contract (X3), `WithSession`
+   setting `Setsid` alone (U6). The `Tree` keeps acp's shapes and its Windows job keeps today's breakaway in P1: the tests of a
+   `Tree` (S2, U4, U5, L6, L7) need P2's, so they land there, untagged in between. `agentproc` and `clienthost` change only
+   their import path.
+   *(Pass 3, D7.)* In the same change, `scripts/check_api.py`'s `REPORTED` gains `"proctree"` (its comment citing this
+   pair), and `scripts/test_check_api.py` gains `test_proctree_is_reported_and_not_gated` beside the `unstable` and `remote`
+   cases (S12).
+4. Tests: `TestPrepareKeepsCallerFields`, `TestWithSessionLeadsSession` (both Unix); `TestPrepareRefusesSuspended` (Windows);
+   *(pass 3)* `python3 -B -m unittest scripts/test_check_api.py` (S12).
+5. Gates, in order: `go build ./...`; `go vet ./...`; the X5 vets (`GOOS=wasip1 GOARCH=wasm`, `GOOS=js GOARCH=wasm`,
+   `GOOS=freebsd GOARCH=amd64`, *(pass 3, m9)* `GOOS=openbsd`, `netbsd`, `dragonfly`, `solaris`, `illumos` with
+   `GOARCH=amd64`, `GOOS=aix GOARCH=ppc64`, each `go vet ./proctree/ ./agentproc/ ./clienthost/`); ~~`run-heavy -- make
+   pre-add-check FILES=…` (lint, `-race`, tidy, `govulncheck`)~~ *(pass 3, D6)* the phase host's `make pre-add-check
+   FILES=…` and suite, by the host plan; `make api` (0 incompatible in the gated packages, `proctree` listed as reported,
+   S12); `go doc -short ./proctree` against S19's list as it stands in P1, *(pass 3, m9)* under `GOOS=linux`, `darwin`,
+   `freebsd`, `windows`, and `js` and `wasip1` with `GOARCH=wasm`, each against its class; ~~Linux `run-on-host --need linux
+   --no-wsl --race -- go test -race -count=1 ./proctree/ ./agentproc/ ./clienthost/`;~~ Windows `run-on-host --need windows
+   -- go test -count=1 -run 'TestPrepareRefusesSuspended' ./proctree/` *(pass 3: the Windows-only tests only)*.
+6. **P1's plants**, each on its own scratch clone of P1's head (`git clone <repo> <scratch>/plant-<id>`), the one-line break
+   applied there by `<go-shared>/scripts/plant.py`, the killing test run on its host, expecting a failure that names the test;
+   the clone deleted after. Logged: plant, file:line, host, command, exit code, first failing line.
+
+   | Plant | Row | Break | Killing test | Host |
+   | :--- | :--- | :--- | :--- | :--- |
+   | PL6 | U6 | `Setpgid` in place of `Setsid` under `WithSession` | `TestWithSessionLeadsSession` | ~~macOS, Linux~~ phase host |
+   | PL-X3 | X3 | `Prepare` replaces `SysProcAttr` | `TestPrepareKeepsCallerFields` | ~~macOS, Linux~~ phase host |
+   | PL-X3b | X3 | a caller's `CREATE_SUSPENDED` accepted (pass 3, m8) | `TestPrepareRefusesSuspended` | Windows |
+   | PL-S12 | S12 | `"proctree"` left out of `REPORTED` (pass 3, D7) | `test_proctree_is_reported_and_not_gated` | this macOS machine (light) |
+
+7. Record: the call-site diff stat; that no line changed outside `proctree/` but the seven import paths and the two comments
+   that name `internal/proctree` (`agentproc/tree.go:11`, `agentproc/tree_windows_test.go:7`).
+
+Exit: no blocker; every P1 row's test green on its hosts (S1, S12, S19 as of P1, X3's P1 tests, X5's vets, U6); every P1
+plant caught; the execution record updated. The owner commits; no push is a phase exit.
+
+~~*(Pass 3.)* MADR row X4b (Windows `Release` against an in-flight `End`, and `End` after `Release`) is open and is put to the
+owner with the record's acceptance; the MADR is not `accepted`, and no phase starts, until it is decided. Its tests and plants
+then join P2 (its proposed `TestReleaseConcurrentWithEnd`, `TestEndAfterReleaseReaps`, PL-X4b, PL-X4c, all Windows).~~
+*(2026-12-21: X4b decided by the owner, "Release waits for End (Recommended)"; its tests and plants are in P2's steps 2, 5
+and 8 and its exit.)*
+
+### P2. The ladder lands and the callers move onto `Watch`
+
+**Needs.** P1's exit; 0063 Phase 3 committed (`go list -m -f '{{.GoVersion}}'` prints `1.27.5`).
+
+1. **Merge** gobble's ladder into P1's files at the recorded sha: `tree_unix.go`'s `Tree`, `Watch`, `Attach(*os.Process)`,
+   `Exit`, `End`, `ladder`, `signal`, `perMember`, `sys`; `tree_linux.go`; `tree_darwin.go`; `seams.go` (the clock, the hook,
+   `Report`); gobble's `tree_other.go` as `tree_unix_other.go`, its reap-first path running the full ladder with the listing
+   unsupported (X5); acp's `tree_other.go` renamed `tree_none.go` with the full API. Not a copy over acp's files.
+2. **Reshape** to the MADR: `Terminate() error`, `Kill() error` (X2); `Prepare` stays P1's (X3); `Reaped()` (X8); `Release`
+   closing once and every method a no-op after it (X4); `Report.NoHandle` and the pidfd open in `sys` (X9); `WaitDelay`
+   exported, `KillGrace` deleted (X6); `Attach`'s `End` SIGTERM-only, `Exit` and `Reaped` nil (S20); Windows `Watch`, `End`,
+   `Release` merged with acp's suspended start, the wait handle duplicated from `WithHandle` (U4, U5, L6); the job with no
+   breakaway unless `WithBreakaway()` (S2).
+   *(Pass 3.)* And: `Report.Status` and `WaitStatus` in `report.go` on every GOOS, filled from the Linux `WNOWAIT` siginfo,
+   darwin's `NOTE_EXITSTATUS`, the reap on other Unix and `tree_none.go`, and `GetExitCodeProcess` on Windows (R91');
+   Windows `End`'s wait after `TerminateJobObject` bounded by `WaitDelay`, the leader named in `Survivors`, the wait and the
+   reap off the call (R92'); `EndGroup` and `ErrProofFailed` in `group_unix.go` and `group_none.go`, sharing the ladder's
+   signal, listing and per-member code with a `proof` call before each signal (U18); `Watch` and `Attach` refusing a nil
+   process (L13); `Terminate` and `Kill` sending nothing after `End` or the reap (L14).
+   *(2026-12-21, X4b.)* Windows `Release` takes the tree's lock, so it waits for an in-flight `End` or `Kill` and closes the
+   job's handle after it; an `End` after `Release` terminates nothing but still waits for and reaps the leader.
+3. **Rewrite the 13 S9 hits** in the merged non-test files to name no host; comments cite rows as `0087 R<n>`.
+4. **Port the tests**: `tree_test.go` (`GOBBLE_PROCTREE_HELPER` → `PROCTREE_HELPER`; `Prepare`'s error checked),
+   `alive_unix_test.go`, `alive_windows_test.go`, `ladder_0087_unix_test.go` (`GOBBLE_PROCTREE_0087` → `PROCTREE_0087`; every
+   `End(KillGrace)` → `End(testGrace)`, a test-local `testGrace = 3 * time.Second`), `ladder_0087_linux_test.go`,
+   `ladder_0087_darwin_test.go`, `job_0087_windows_test.go` (`GOBBLE_PROCTREE_0087_JOB` → `PROCTREE_0087_JOB`). The helpers `record`, `fakeClock` and `drive` keep their names. One `TestMain` (in
+   `tree_test.go`, package `proctree_test`) and one `init` dispatcher (in `ladder_0087_unix_test.go`, package `proctree`)
+   stay; no second `TestMain` is added in any phase.
+5. **Add** `TestLadderGraceIsCallerProvided_0087` (fake clock: `End(250 * time.Millisecond)` against a SIGTERM-ignoring
+   helper; no SIGKILL before 250 ms, one after); `TestAttachEndTerminatesOnly` (S20); `TestWatchWithoutPrepare` (X3);
+   `TestTerminateUnsupportedOnWindows` (X2); `TestReleaseClosesJobOnce` (X4); `TestWaitDelayIsPostKillBound` (X6);
+   `TestFakeClockDrivesLadderAndCallerTimers` (X7); `TestReapedClosesAfterReap`, `TestReapedAfterOffCallReap` (X8);
+   `TestPidfdRefusedNamedInReport` (X9); `TestPrepareWithoutWatchStaysSuspended` (X3); on Windows
+   `TestJobNoBreakawayByDefault`, `TestJobBreakawayOption` (S2), `TestJobHoldsEarlyGrandchild` (U5, `AttachDelay` set),
+   `TestWatchNeverOpensByPid` (L6). *(Pass 3:)* `TestSurvivorStatusReported` (R91'); `TestWindowsEndBoundedAfterTerminate`
+   (R92', Windows); `TestEndGroupProvenLadder`, `TestEndGroupProofFails`, `TestEndGroupRefuses` (U18; the refusal cases
+   only through the recording `sys` seam, which never signals); `TestWatchRefusesUnstarted` (L13); `TestStopAfterReapReturnsNil`
+   (L14); `TestHookOpVocabulary` (S19). *(2026-12-21, X4b:)* `TestReleaseConcurrentWithEnd` (Windows, `-race`),
+   `TestEndAfterReleaseReaps` (Windows), in `job_windows_test.go`.
+6. **Move the callers** (X1, X4, S2, L7, L8): `agentproc`'s `agent` interface (`exited`, `reap`), its watcher, `run`'s unlock
+   after `Reaped`, Close's steps reading the exit, `watchTree` with `WithBreakaway()`; `clienthost`'s `start` (`Watch` with
+   `WithBreakaway()`) and `wait` (`End(0)` outside `term.mu`, `Release`). Tests: `TestAgentLeftoverIgnoringTermDies`, `TestAgentReapAfterGroupSignals`,
+   `TestCloseInputEndWithStubbornLeftover`, `TestStderrHeldByEscapedDescendant` (both Unix, with the `parent-stderr-escape`
+   helper mode), `TestStderrHeldByDescendant`'s assertion as the MADR's "What becomes of" says; `TestTerminalLeftoverIgnoringTermDies`,
+   `TestKillTerminalNotBlockedByEnd`, `TestTerminalBreakawayKept` (Windows, L7). *(Pass 3, D2, X1b:)* `run` unlocks at
+   `Exit`, not at `Reaped`; `Wait`, `Close` and the terminal's exit return when `End` returns, with the status from
+   `Report.Status` when the reap went off the call; tests `TestCloseReturnsWithSurvivor`, `TestTerminalExitWithSurvivor`.
+7. Gates: as P1's step 5 ~~, now with `GOOS=darwin` covered by this machine's runs~~ *(pass 3, D6: the phase host's suite,
+   then the darwin-only tests on this machine and the Windows-only tests on a Windows laptop, by the host plan)*; the repeat
+   rule for every test of steps 5 and 6 that waits on a goroutine or a timer; ~~`go test -count=1 -shuffle=on ./proctree/
+   ./agentproc/ ./clienthost/` on the Linux host~~ (now in the phase host's suite); the S9 grep empty; `go doc -short
+   ./proctree` against S19's list as it stands in P2, per GOOS class (m9).
+8. **P2's plants**, as P1's step 6:
+
+   | Plant | Row | Break | Killing test | Host |
+   | :--- | :--- | :--- | :--- | :--- |
+   | PL39a | S3 (R39) | `syscall.Kill(pid, …)` by number after `Wait` | `TestSignalNeverAfterReap_0087` | ~~macOS, Linux~~ phase host |
+   | PL39b | S3 (R39) | darwin's waiter calls `cmd.Wait` outside the mutex | `TestSignalNeverAfterReap_0087` with `-race -count=50` | macOS |
+   | PL40 | S3 (R40) | the reap before the group signals | `TestGroupSignalsBeforeReap_0087` | ~~macOS, Linux~~ phase host |
+   | PL41 | S3 (R41) | the re-read before a per-member signal dropped | `TestEPERMPerMemberFallback_0087` | macOS |
+   | PL54b | S3 (R54) | `3 * time.Second` inside `End` in place of `grace` | `TestLadderGraceIsCallerProvided_0087` | ~~macOS, Linux~~ phase host |
+   | PL62 | S3 (R62) | the SIGCONT dropped | `TestLadderContinuesStoppedMember_0087` | ~~macOS, Linux~~ phase host |
+   | PL66a | S3 (R66) | `EV_ERROR` read as a failure | `TestNoteExitAttach_0087` | macOS |
+   | PL66b | S3 (R66) | a warning on ESRCH | `TestNoteExitAttach_0087` | macOS |
+   | PL67 | S3 (R67) | `kill(-pgid, 0)` as the liveness test | `TestLadderSeesZombieOnlyGroupAsEmpty_0087` | ~~macOS, Linux~~ phase host |
+   | PL82 | S3 (R82) | a failed listing read as empty | `TestLadderUnlistableGroupFailsSafe_0087` | ~~macOS, Linux~~ phase host |
+   | PL83a | S3 (R83) | the signal without the pidfd re-read | `TestLinuxGroupSignalRefusedFallback_0087` | Linux |
+   | PL83b | S3 (R83) | the other user's member never named | `TestLinuxGroupSignalRefusedFallback_0087` | Linux |
+   | PL84a | S3 (R84) | no survivors reported; no off-call reap | `TestSurvivorOfSIGKILLReported_0087` | ~~macOS, Linux~~ phase host |
+   | PL4 | U4 | `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` dropped | `TestJobDiesWithGobble_0087` | Windows |
+   | PL5 | U5 | `CREATE_SUSPENDED` dropped from `Prepare` | `TestJobHoldsEarlyGrandchild` | Windows |
+   | PL-S2a | S2 | `BREAKAWAY_OK` always set | `TestJobNoBreakawayByDefault` | Windows |
+   | PL-S2b | S2 | `WithBreakaway` ignored | `TestJobBreakawayOption` | Windows |
+   | PL-L6 | L6 | the wait handle opened by pid | `TestWatchNeverOpensByPid` | Windows |
+   | PL-L7 | L7 | `clienthost` drops `WithBreakaway()` | `TestTerminalBreakawayKept` | Windows |
+   | PL-X1a | X1 | `agentproc`'s watcher calls `cmd.Wait` before `End` | `TestAgentReapAfterGroupSignals` | ~~macOS, Linux~~ phase host |
+   | PL-X1b | X1 | `End` not called at the leader's exit | `TestAgentLeftoverIgnoringTermDies` | ~~macOS, Linux, Windows~~ phase host; Windows |
+   | PL-X2 | X2 | Windows `Terminate` terminates the job, returns nil | `TestCloseLadder` (`agentproc`, "exits on SIGTERM") | Windows |
+   | PL-X4 | X4 | `Release` does not close | `TestReleaseClosesJobOnce` | Windows |
+   | PL-X5 | X5 | `tree_none.go`'s tag narrowed to `js` | the `GOOS=wasip1` vet | macOS |
+   | PL-X6 | X6 | the post-SIGKILL wait uses the grace | `TestWaitDelayIsPostKillBound` | ~~macOS, Linux~~ phase host |
+   | PL-X7 | X7 | `NewTimer` ignores the clock set | `TestFakeClockDrivesLadderAndCallerTimers` | ~~macOS, Linux~~ phase host |
+   | PL-X8 | X8 | `Reaped` closed at `Exit` | `TestReapedClosesAfterReap` | ~~macOS, Linux~~ phase host |
+   | PL-X9 | X9 | the silent return on a refused pidfd | `TestPidfdRefusedNamedInReport` | Linux |
+   | PL91 | R91' | the status taken from `End`'s nil `Err` (moved from gobble, D1) | `TestSurvivorStatusReported` | phase host; macOS |
+   | PL92 | R92' | the unbounded wait after `TerminateJobObject` restored (moved from gobble, D1; fails at `go test -timeout 120s`) | `TestWindowsEndBoundedAfterTerminate` | Windows |
+   | PL18a | U18 | no re-check before the SIGKILL (moved from gobble, D3) | `TestEndGroupProvenLadder` | phase host |
+   | PL18b | U18 | the proof's result ignored (moved from gobble, D3) | `TestEndGroupProofFails` | phase host |
+   | PL-U18c | U18 | the `pgid` check dropped (the recording `sys` seam only; nothing is signalled) | `TestEndGroupRefuses` | phase host |
+   | PL-X1c | X1b | `run` waits for `Reaped` before it unlocks (fails at `go test -timeout 120s`) | `TestCloseReturnsWithSurvivor` | phase host |
+   | PL-X1d | X1b | `clienthost`'s `wait` records the exit only after `Reaped` | `TestTerminalExitWithSurvivor` | phase host |
+   | PL-L13 | L13 | the nil check dropped from `Watch` | `TestWatchRefusesUnstarted` | phase host |
+   | PL-L14 | L14 | `os.ErrProcessDone` returned after the reap | `TestStopAfterReapReturnsNil` | phase host |
+   | PL-S3a | S3 | `Terminate` signals the leader's pid, not `-pgid` | `TestTerminateReachesGrandchild` | phase host |
+   | PL-S3b | S3 | `Kill` signals the leader only | `TestKillReachesGrandchild` | phase host |
+   | PL-S3c | S3 | a stop after `End` signals the group again | `TestStopAfterEndIsNoop_0087` | phase host |
+   | PL-S19 | S19 | the ladder's `recheck` op renamed | `TestHookOpVocabulary` | phase host |
+   | PL-S20 | S20 | `Attach`'s `End` runs the full ladder | `TestAttachEndTerminatesOnly` | phase host; Windows |
+   | PL-X3c | X3 | `Watch` refuses a command started without `Prepare` | `TestWatchWithoutPrepare` | phase host |
+   | PL-X3d | X3 | `CREATE_SUSPENDED` dropped from `Prepare` | `TestPrepareWithoutWatchStaysSuspended` | Windows |
+   | PL-X8b | X8 | `Reaped` never closed by the off-call reap | `TestReapedAfterOffCallReap` | phase host |
+   | PL-L8 | L8 | `End` called under `term.mu` | `TestKillTerminalNotBlockedByEnd` | phase host |
+   | PL-U4b | U4 | `End` terminates the leader alone (`TerminateProcess` in place of `TerminateJobObject`) | `TestJobEndsGrandchild_0087` | Windows |
+   | PL-X4b | X4b | `Release` closes the handle without taking the tree's lock (2026-12-21) | `TestReleaseConcurrentWithEnd` (`-race`) | Windows |
+   | PL-X4c | X4b | `End` after `Release` returns without the reap (2026-12-21) | `TestEndAfterReleaseReaps` | Windows |
+
+Exit: no blocker; every P2 row's test green on its hosts (S2, S3, S9, S10, S19 as of P2, S20, X1, X2, X3's P2 tests, X4, X5,
+X6, X7, X8, X9, L6, L7, L8, U4, U5; *pass 3:* R91''s P2 test, R92', U18, X1b, L13's P2 test, L14, and X4b ~~as the owner
+decides it~~ *(decided 2026-12-21)*), the repeat rule met; every P2 plant caught; the execution record updated. The owner commits.
+
+### P3. The supervisor, its protocol and the locked start
+
+1. `protocol_unix.go`: `ProtocolVersion = 1`; the fd constants (unexported); the six encoders; `LineReader`, `Line`;
+   `DecodeExit` ~~and `WaitStatus`~~ (L1; *pass 3:* `WaitStatus` is P2's, in `report.go`); the line bound, sanitising and the writer mutex (L2).
+2. `starttime_*.go`: `StartTime` (S18). `start_unix.go`: `StartLocked` (U71, X8) *(pass 3: with U71b's signature
+   `(*Tree, error)`, the lock on a goroutine it owns, released at `Exit` with an `unlock` hook event; L13's refusal of a
+   started `cmd`)*.
+3. `host_unix.go`: `SupervisorCommand`, `HostPipes` (X16, U3, U71's no `Pdeathsig`).
+4. `supervisor_unix.go`, `supervisor_linux.go`: `Config`, `IfAsked` (S4, S5, S7), and the run in the MADR's eleven steps
+   (X10-X15, U16, U54, U57, U61, U63, U65, U69, U85, U90, L5). `supervisor_other.go`: `Config`, and `IfAsked` refusing the
+   sentinel (L4). Test seams for the setup calls (`prctl`, the `comm` write, the marking) are unexported package variables.
+   *(Pass 3:)* the D4 signal set notified, dumped to fd 2, laddered, exit 2 (L5); `exit` written from `Report.Status` when
+   the ladder returns (R91'); `stuck` within `grace + WaitDelay +` one listing, stated in the package doc with the host's
+   `grace + 2 × WaitDelay` (X11b); the latch set once (L12); `started <pid> 0` and a `warn` on a failed `StartTime` (L11);
+   `Config` validation and `SupervisorCommand`'s refusals (L10); `LineReader`'s end of stream (L9); the hook kept across
+   `IfAsked` (L15). The run's body is an unexported function taking its descriptors and using the clock seam, so
+   `supervisor_inproc_test.go` drives it in-process (X11b, R91').
+5. `tree_test.go`'s `TestMain` calls `proctree.IfAsked` first with the tests' `Config`, as a host's `main` does; the tool
+   helpers are new `PROCTREE_HELPER` modes in the same `TestMain`; the supervisor is this test binary re-executed through
+   `SupervisorCommand`.
+6. Tests: `TestIfAskedReturnsWithoutSentinel`, `TestIfAskedServesAndExits` (S4); `TestSupervisorReadyCarriesHostBuildID`
+   (S5); `TestLineReaderRefusesOtherMajor` (S6); `TestHookRefusesSentinelWithoutPipes` (S7); `TestProtocolRoundTrip`,
+   `FuzzSupervisorProtocol` (S17); `TestStartTimeMatchesKernel` (S18); `TestSupervisorToolStartFails` (X10);
+   `TestSupervisorStuckLine` (X11); `TestSupervisorOutlivesHost` (X12); `TestSupervisorEndBeforeStart`,
+   `TestSupervisorEndDuringStart` (X13); `TestSupervisorMarksNotCloses` (X14); `TestSupervisorNamesLeaderThread` (X15);
+   `TestSupervisorCommandLayout` (X16); `TestDecodeExit` (L1); `TestLineBounds` (L2); `TestIfAskedRefusesSentinelOffUnix`
+   (L4); `TestSupervisorQuitDumpsToLog` (L5); `TestSupervisedTreeShape` (U3); `TestSupervisorRelaysStatus` (U16);
+   `TestSupervisorGraceFromArgs` (U54); `TestSupervisorProtocolOrder`, `TestSupervisorPassesArgvEnvDir` (U57);
+   `TestSupervisorSignals` (U61); `TestSubreaperNeverReapsLeaderEarly` (U63); `TestToolInheritsNoSupervisorPipe`,
+   `TestSupervisorClosesToolStdio` (U65); `TestSupervisorStripsSentinel` (U69); `TestStartLockedSetsPdeathsig`,
+   `TestStartLockedSurvivesThreadExit`, `TestSupervisorHasNoPdeathsig` (U71); `TestSubreaperReapsAdoptedDuringTree` (U85);
+   `TestSupervisorSetupRefused` (U90). Linux-only tests are in `supervisor_linux_test.go`; the darwin legs skip with the reason.
+   ~~`TestSupervisorQuitDumpsToLog` (L5)~~ *(pass 3:)* `TestSupervisorFatalSignalsLadder` (L5, D4);
+   `TestSupervisorStuckWithinOneWaitDelay` (X11b); `TestSupervisorExitBeforeSurvivorsReaped` (R91');
+   `TestStartLockedCallerReturnsBeforeReap` (U71b, Linux); `TestStartLockedRefusesStarted` (L13, Linux);
+   `TestLineReaderEnds` (L9); `TestSupervisorCommandRefuses`, `TestConfigValidated` (L10); `TestSupervisorStartTimeUnavailable`
+   (L11); `TestSupervisorSecondEndIgnored` (L12); `TestSupervisorHookEventsOnLog` (L15).
+7. `FuzzSupervisorProtocol`: seeds for each verb (`ready 1 id 3000`, `started 42 9`, `failed no such file`, `warn x`,
+   `stuck 1 2`, `exit 256`) and malformed lines; 60 s (`-fuzztime 60s`) ~~through `run-heavy` on this machine, then on the Linux
+   host~~ *(pass 3, D6: on the phase host, once)*; asserts no panic, only the six verbs decode, and every decoded line encodes
+   back to itself.
+8. Gates: as P2's step 7; the S9 grep empty; `go doc -short ./proctree` equals S19's full list *(pass 3: per GOOS class,
+   m9)*; the repeat rule for every new
+   test of step 6 that waits on a goroutine, a signal or a timer.
+9. **P3's plants**, as P1's step 6:
+
+   | Plant | Row | Break | Killing test | Host |
+   | :--- | :--- | :--- | :--- | :--- |
+   | PL3d | U3 | `Setsid` dropped from `SupervisorCommand` | `TestSupervisedTreeShape` | ~~macOS, Linux~~ phase host |
+   | PL16a | U16 | the tool's signal re-raised after `signal.Reset` | `TestSupervisorRelaysStatus` | ~~macOS, Linux~~ phase host |
+   | PL54 | U54 | a fixed grace in the supervisor | `TestSupervisorGraceFromArgs` | ~~macOS, Linux~~ phase host |
+   | PL57a | U57 | the `exit` line dropped | `TestSupervisorProtocolOrder` | ~~macOS, Linux~~ phase host |
+   | PL57b | U57 | the supervisor's stderr given to the tool | `TestSupervisorProtocolOrder` | ~~macOS, Linux~~ phase host |
+   | PL57c | U57 | the tool's argv split at the last `--` | `TestSupervisorPassesArgvEnvDir` | ~~macOS, Linux~~ phase host |
+   | PL61a | U61 | `signal.Ignore(SIGINT)` | `TestSupervisorSignals` | ~~macOS, Linux~~ phase host |
+   | PL61b | U61 | SIGTERM only | `TestSupervisorSignals` | ~~macOS, Linux~~ phase host |
+   | PL61d | U61 | the Linux name not set | `TestSupervisorSignals` | Linux |
+   | PL63 | U63 | `wait4(-1)` | `TestSubreaperNeverReapsLeaderEarly` | Linux |
+   | PL65a | U65 | no close-on-exec mark | `TestToolInheritsNoSupervisorPipe` | ~~macOS, Linux~~ phase host |
+   | PL65b | U65 | fds 5 to 7 kept open | `TestSupervisorClosesToolStdio` | ~~macOS, Linux~~ phase host |
+   | PL69 | U69 | the sentinel left in the tool's environment | `TestSupervisorStripsSentinel` | ~~macOS, Linux~~ phase host |
+   | PL71a | U71 | `Pdeathsig` dropped from `StartLocked` | `TestStartLockedSetsPdeathsig` | Linux |
+   | PL71b | U71 | the start made unlocked | `TestStartLockedSurvivesThreadExit` | Linux |
+   | PL71c | U71 | `Pdeathsig` set by `SupervisorCommand` | `TestSupervisorHasNoPdeathsig` | Linux |
+   | PL85a | U85 | no reap on SIGCHLD | `TestSubreaperReapsAdoptedDuringTree` | Linux |
+   | PL85b | U85 | one listing at the end | `TestSubreaperReapsAdoptedDuringTree` | Linux |
+   | PL89 | S7 | the descriptor check dropped | `TestHookRefusesSentinelWithoutPipes` | ~~macOS, Linux~~ phase host |
+   | PL90a | U90 | a refused subreaper ends the supervisor | `TestSupervisorSetupRefused` | Linux |
+   | PL90b | U90 | the marking moved after `ready` | `TestSupervisorSetupRefused` | Linux |
+   | PL-S5 | S5 | the build id from `debug.ReadBuildInfo` | `TestSupervisorReadyCarriesHostBuildID` | ~~macOS, Linux~~ phase host |
+   | PL-S6 | S6 | the major not compared | `TestLineReaderRefusesOtherMajor` | ~~macOS~~ phase host |
+   | PL-L2 | L2 | the decoder reads an unbounded line | `TestLineBounds` | ~~macOS~~ phase host |
+   | PL-L4 | L4 | `IfAsked` returns at once off Unix | `TestIfAskedRefusesSentinelOffUnix` | Windows |
+   | PL-X10 | X10 | exit 1 with no `failed` line | `TestSupervisorToolStartFails` | ~~macOS, Linux~~ phase host |
+   | PL-X11 | X11 | exit right after `exit` | `TestSupervisorStuckLine` | ~~macOS, Linux~~ phase host |
+   | PL-X12 | X12 | no `signal.Notify` for SIGPIPE | `TestSupervisorOutlivesHost` | ~~macOS, Linux~~ phase host |
+   | PL-X13 | X13 | the latch ignored before the start | `TestSupervisorEndBeforeStart` | ~~macOS, Linux~~ phase host |
+   | PL-X14 | X14 | close in place of mark | `TestSupervisorMarksNotCloses` | ~~macOS, Linux~~ phase host |
+   | PL-X15 | X15 | `prctl(PR_SET_NAME)` on the calling thread | `TestSupervisorNamesLeaderThread` | Linux |
+   | PL-X16 | X16 | two `ExtraFiles` swapped | `TestSupervisorCommandLayout` | ~~macOS, Linux~~ phase host |
+   | PL71d | U71b | the owning goroutine unlocked when `StartLocked` returns | `TestStartLockedCallerReturnsBeforeReap` | Linux |
+   | PL-L13b | L13 | `StartLocked`'s goroutine left locked on a refused start | `TestStartLockedRefusesStarted` | Linux |
+   | PL-X11b | X11b | a second `WaitDelay` before `stuck` | `TestSupervisorStuckWithinOneWaitDelay` | phase host |
+   | PL91b | R91' | the supervisor writes `exit` only at the reap | `TestSupervisorExitBeforeSurvivorsReaped` | phase host |
+   | PL-L5 | L5 | SIGQUIT and SIGABRT left out of the notify list | `TestSupervisorFatalSignalsLadder` | phase host |
+   | PL-L9 | L9 | a partial last line returned as a line | `TestLineReaderEnds` | phase host |
+   | PL-L10 | L10 | a nil `stdio` entry passed into `ExtraFiles` | `TestSupervisorCommandRefuses` | phase host |
+   | PL-L10b | L10 | a 16-byte `Name` accepted | `TestConfigValidated` | phase host |
+   | PL-L11 | L11 | the supervisor ends with no `started` line when `StartTime` fails | `TestSupervisorStartTimeUnavailable` | phase host |
+   | PL-L12 | L12 | a second ladder started on the second end | `TestSupervisorSecondEndIgnored` | phase host |
+   | PL-L15 | L15 | `IfAsked` resets the hook before serving | `TestSupervisorHookEventsOnLog` | phase host |
+   | PL-S4 | S4 | `IfAsked` returns under the sentinel after serving | `TestIfAskedServesAndExits` | phase host |
+   | PL-S17 | S17 | `EncodeWarn` keeps an LF | `TestProtocolRoundTrip` | phase host |
+   | PL-S18 | S18 | Linux reads `/proc/<pid>/stat` field 21 in place of 22 | `TestStartTimeMatchesKernel` | Linux |
+   | PL-L1 | L1 | the core bit mask `0x40` in place of `0x80` | `TestDecodeExit` | phase host |
+   | PL-X13b | X13 | the latch read only before the start | `TestSupervisorEndDuringStart` | phase host |
+
+Exit: no blocker; every P3 row's test green on its hosts (S4-S7, S9, S17, S18, S19, X10-X16, L1, L2, L4, L5, U3, U16, U54,
+U57, U61, U63, U65, U69, U71, U85, U90; *pass 3:* X11b, U71b, R91''s P3 test, L9, L10, L11, L12, L13's P3 test, L15), the
+repeat rule met, the fuzz run clean; every P3 plant caught; the execution record
+updated. The owner commits.
+
+### P4. Records, the tag candidate's plants, the consumers, the tag
+
+1. `docs/README.md`: this pair's two rows, status matching this PLAN's. `docs/architecture.md`: a `proctree` section (the
+   three layers, beta, the consumers, the wire format in one line, links to the MADR). `CHANGELOG.md` `Unreleased`: the new
+   package; `agentproc`'s and `clienthost`'s behaviour changes (X1: SIGTERM and SIGCONT before a leftover's SIGKILL; an
+   in-group descendant holding `Cmd.Stderr` killed before the reap, so no `exec.ErrWaitDelay`; *pass 3:* X1b's return past a
+   survivor of SIGKILL, its error not an `*exec.ExitError`); `proctree` beta with its changes listed by `make api` (S12); the
+   floor from 0063.
+2. The dated notes on 0041 and 0029, if the bootstrap commit did not carry them: "(amended 2026-12-19: superseded by
+   0064-MADR-export-the-process-tree-and-supervisor.md; see there)".
+3. **The tag candidate** is P4's final commit after steps 1-2. On it: `make check-records`, `make markdownlint`, `make api`
+   (0 incompatible *in the gated packages; `proctree` listed, S12*), the S11 gate, `git status` clean.
+   3b. *(Pass 3, D6.)* **The three-host run**, once, on the candidate, before the push and the tag, one host at a time per
+   queue: this macOS machine `run-heavy -- go test -race -count=1 ./...`; the native Linux machine `run-on-host --need linux
+   --no-wsl --race -- go test -race -count=1 -shuffle=on ./...`, then the repeat rule's Linux leg, `run-on-host --need linux
+   --no-wsl --race -- env GOMAXPROCS=2 go test -race -count=50 -run '<every new timing test of P1-P3>' ./proctree/
+   ./agentproc/ ./clienthost/`; a native Windows laptop `run-on-host --need windows --race -- go test -race -count=1 ./...`.
+   Never WSL. Each logged with its host, exit code and last lines; a failure is a deviation: stop.
+4. **X18**: every plant of P1, P2 and P3 re-run on its host against the tag candidate, each on a fresh scratch clone, logged
+   as in P1's step 6 with the candidate's sha.
+5. **X20, the consumer run** (read only, `<scratch>/consumers/`): clone gobble-cli and magic-cli-remote into
+   `<scratch>/consumers/`; write `<scratch>/consumers/go.work` with `go 1.27.5` and `use` lines for the candidate's clone and
+   the two consumer clones; never in any tree, never in a plant run. Run, each through the host queues, on this machine and
+   on the Linux host: `go test -race -count=1 ./acpclient/... ./acpserver/...` in gobble-cli's clone and `go test -race
+   -count=1 ./internal/provider/acpagent/... ./internal/wirecap/...` in magic-cli-remote's, with `GOWORK` set to that file.
+   Log each command, its exit code and its last lines. A failure is a deviation: stop and report; the tag waits. This is the
+   owner's reading of 0087 R76 (X20).
+6. The execution record complete; this PLAN set `complete` only after steps 3 to 5; the release-notes report written; then
+   the owner is asked for the tag. After the owner's push, CI is read (the jobs 0063's Phase 3 leaves); a red job is a
+   deviation.
+7. The owner tags `v1.39.0` (or the then-next free minor; `git tag --list 'v1.3*'` decides). *(Pass 3, m11.)* Before the
+   tag, the tagged sha is checked against the candidate of step 3: equal, or every commit after it is docs-only, shown by
+   `git diff --stat <candidate> <tagged>` listing only `docs/` and `CHANGELOG.md`; otherwise steps 3 to 5 run again on the
+   new commit. Verify: `GOPROXY=direct go list -m -versions github.com/maccavelli/acp-go-sdk2` includes it. gobble's 0087 P3
+   may then start.
+
+Exit: no blocker; X18's re-run catches every plant; *(pass 3)* step 3b's three-host run exits 0; X20's runs exit 0; S11,
+S12, S13 checked; the tagged sha checked against the candidate (m11); the owner's word for the tag.
+
+## Rows and tests
+
+One line per row of the MADR's state table. A test appears on one line only.
+
+| Row | Test or gate | Phase |
+| :--- | :--- | :--- |
+| S1 | gate: `git grep` empty, `go list ./proctree` | P1 |
+| S2 | `TestJobNoBreakawayByDefault`, `TestJobBreakawayOption` | P2 |
+| S3 | the ported ladder tests (ten), `TestLadderGraceIsCallerProvided_0087`, `TestTerminateReachesGrandchild`, `TestKillReachesGrandchild` | P2 |
+| S4 | `TestIfAskedReturnsWithoutSentinel`, `TestIfAskedServesAndExits` | P3 |
+| S5 | `TestSupervisorReadyCarriesHostBuildID` | P3 |
+| S6 | `TestLineReaderRefusesOtherMajor` | P3 |
+| S7 | `TestHookRefusesSentinelWithoutPipes` | P3 |
+| S8 | out of scope | — |
+| S9 | gate: the S9 grep | P2, P3 |
+| S10 | the P2 plant log (the thirteen) | P2 |
+| S11 | gate: no `replace`, no `go.work` | P4 |
+| S12 | `make api` (gated packages 0 incompatible; `proctree` listed); `test_proctree_is_reported_and_not_gated` (P1) | P1-P4 |
+| S13 | `make check-records` | P4 |
+| S14 | the owner's word | P4 |
+| S17 | `TestProtocolRoundTrip`, `FuzzSupervisorProtocol` | P3 |
+| S18 | `TestStartTimeMatchesKernel` | P3 |
+| S19 | gate: `go doc -short ./proctree` per GOOS class; `TestHookOpVocabulary` (P2, P3) | P1-P3 |
+| S20 | `TestAttachEndTerminatesOnly` | P2 |
+| X1 | `TestAgentLeftoverIgnoringTermDies`, `TestAgentReapAfterGroupSignals`, `TestCloseInputEndWithStubbornLeftover`, `TestStderrHeldByEscapedDescendant`, `TestTerminalLeftoverIgnoringTermDies`; `TestStderrHeldByDescendant` re-asserted | P2 |
+| X1b | `TestCloseReturnsWithSurvivor`, `TestTerminalExitWithSurvivor` | P2 |
+| X2 | `TestTerminateUnsupportedOnWindows`; `TestCloseLadder` unchanged | P2 |
+| X3 | `TestPrepareKeepsCallerFields`, `TestPrepareRefusesSuspended` (P1); `TestWatchWithoutPrepare`, `TestPrepareWithoutWatchStaysSuspended` (P2) | P1, P2 |
+| X4 | `TestReleaseClosesJobOnce` | P2 |
+| X4b | ~~open: proposed~~ *(decided 2026-12-21)* `TestReleaseConcurrentWithEnd`, `TestEndAfterReleaseReaps` (Windows) ~~once the owner decides~~ | P2 |
+| X5 | gate: the ~~three~~ GOOS vets (*pass 3:* nine, m9) | P1-P3 |
+| X6 | `TestWaitDelayIsPostKillBound` | P2 |
+| X7 | `TestFakeClockDrivesLadderAndCallerTimers` | P2 |
+| X8 | `TestReapedClosesAfterReap`, `TestReapedAfterOffCallReap` | P2 |
+| X9 | `TestPidfdRefusedNamedInReport` | P2 |
+| X10 | `TestSupervisorToolStartFails` | P3 |
+| X11 | `TestSupervisorStuckLine` | P3 |
+| X11b | `TestSupervisorStuckWithinOneWaitDelay` | P3 |
+| X12 | `TestSupervisorOutlivesHost` | P3 |
+| X13 | `TestSupervisorEndBeforeStart`, `TestSupervisorEndDuringStart` | P3 |
+| X14 | `TestSupervisorMarksNotCloses` | P3 |
+| X15 | `TestSupervisorNamesLeaderThread` | P3 |
+| X16 | `TestSupervisorCommandLayout` | P3 |
+| X17 | the P1, P2, P3 plant logs | P1-P3 |
+| X18 | the P4 plant log | P4 |
+| X19 | gate: `go list -m -f '{{.GoVersion}}'` prints `1.27.5` | P0, P2 |
+| X20 | the P4 consumer log | P4 |
+| L1 | `TestDecodeExit` | P3 |
+| L2 | `TestLineBounds` | P3 |
+| L3 | out of scope (the package doc states it) | — |
+| L4 | `TestIfAskedRefusesSentinelOffUnix` | P3 |
+| L5 | ~~`TestSupervisorQuitDumpsToLog`~~ `TestSupervisorFatalSignalsLadder` (pass 3, D4) | P3 |
+| L6 | `TestWatchNeverOpensByPid` | P2 |
+| L7 | `TestTerminalBreakawayKept` | P2 |
+| L8 | `TestKillTerminalNotBlockedByEnd` | P2 |
+| L9 | `TestLineReaderEnds` | P3 |
+| L10 | `TestSupervisorCommandRefuses`, `TestConfigValidated` | P3 |
+| L11 | `TestSupervisorStartTimeUnavailable` | P3 |
+| L12 | `TestSupervisorSecondEndIgnored` | P3 |
+| L13 | `TestWatchRefusesUnstarted` (P2); `TestStartLockedRefusesStarted` (P3) | P2, P3 |
+| L14 | `TestStopAfterReapReturnsNil` | P2 |
+| L15 | `TestSupervisorHookEventsOnLog` | P3 |
+| U3 | `TestSupervisedTreeShape` | P3 |
+| U4 | `TestJobEndsGrandchild_0087`, `TestJobDiesWithGobble_0087` | P2 |
+| U5 | `TestJobHoldsEarlyGrandchild` | P2 |
+| U6 | `TestWithSessionLeadsSession` | P1 |
+| U16 | `TestSupervisorRelaysStatus` | P3 |
+| U18 | `TestEndGroupProvenLadder`, `TestEndGroupProofFails`, `TestEndGroupRefuses` | P2 |
+| U54 | `TestSupervisorGraceFromArgs` | P3 |
+| U57 | `TestSupervisorProtocolOrder`, `TestSupervisorPassesArgvEnvDir` | P3 |
+| U61 | `TestSupervisorSignals` | P3 |
+| U63 | `TestSubreaperNeverReapsLeaderEarly` | P3 |
+| U65 | `TestToolInheritsNoSupervisorPipe`, `TestSupervisorClosesToolStdio` | P3 |
+| U69 | `TestSupervisorStripsSentinel` | P3 |
+| U71 | `TestStartLockedSetsPdeathsig`, `TestStartLockedSurvivesThreadExit`, `TestSupervisorHasNoPdeathsig` | P3 |
+| U71b | `TestStartLockedCallerReturnsBeforeReap` | P3 |
+| U85 | `TestSubreaperReapsAdoptedDuringTree` | P3 |
+| U90 | `TestSupervisorSetupRefused` | P3 |
+| R91' | `TestSurvivorStatusReported` (P2); `TestSupervisorExitBeforeSurvivorsReaped` (P3) | P2, P3 |
+| R92' | `TestWindowsEndBoundedAfterTerminate` | P2 |
+
+The ten ported ladder tests of S3: `TestGroupSignalsBeforeReap_0087`, `TestLadderContinuesStoppedMember_0087`,
+`TestLadderSeesZombieOnlyGroupAsEmpty_0087`, `TestLadderUnlistableGroupFailsSafe_0087`, `TestSurvivorOfSIGKILLReported_0087`,
+`TestStopAfterEndIsNoop_0087`, `TestSignalNeverAfterReap_0087`, `TestLinuxGroupSignalRefusedFallback_0087`,
+`TestEPERMPerMemberFallback_0087`, `TestNoteExitAttach_0087`.
+
+## Verification
+
+* `make check-records` and `make markdownlint` exit 0; `make api` reports 0 incompatible *(pass 3: in the gated packages,
+  `proctree` listed as reported, S12)*.
+* Every test above green on its hosts, the repeat rule met for the new timing tests.
+* Every plant of P1, P2 and P3 caught in its phase and again at the tag candidate, each log line naming its row.
+* `FuzzSupervisorProtocol` 60 s clean ~~on this machine and the Linux host~~ *(pass 3, D6: on the phase host)*.
+* The X5 vets exit 0; X20's consumer runs exit 0; *(pass 3, D6)* P4's three-host full-module `-race` run exits 0.
+
+## Rollout and Rollback
+
+Additive exported API *(pass 3: in the gated packages; `proctree` beta, its breaks listed, S12)*; `agentproc` and
+`clienthost` change behaviour as X1 and X1b record, named in the release notes. Rollout is the
+owner's tag. Until it, gobble is untouched. If a defect escapes, the fix is the next minor — never a re-tag; gobble stays on
+the last good minor. If a phase fails mid-way, the owner reverts that phase's commit; the records amend in place with dated
+notes, never rewritten.
+
+## Execution record
+
+*(One entry per pass per phase, numbered: base sha, host, command, exit code, log location. Deviations dated, with the ruling
+that settled them. The plant runs print their failing line here.)*
+
+### Owner rulings at acceptance (2026-12-21)
+
+* **X4b**, the owner: **"Release waits for End (Recommended)"**. `Release` waits under the tree's lock for an in-flight `End`
+  or `Kill`; a later `End` still reaps. MADR X4 amended, X4b decided; P2 gains `TestReleaseConcurrentWithEnd`,
+  `TestEndAfterReleaseReaps`, PL-X4b and PL-X4c (Windows). Plants: 99 → 101 (P1 4, P2 49, P3 48).
+* **Acceptance**, the owner: **"Accept; build it (Recommended)"**. MADR `accepted`, this PLAN `in-progress`. The 18 rows
+  decided by the record or the review (S1, S12, S13, S14, S19, L1, L2, L4, L6 to L15) accepted as written, with the five
+  writer's calls (L10, L14, X1b, L5's SIGSTKFLT, X5's accepted risks); the MADR's "Owner rulings at acceptance, 2026-12-21"
+  quotes them.
+
+### P1, pass 1 (2026-12-21)
+
+Base `9f34f17`; tree dirty only with this pair, `docs/README.md` and 0063's records (not this phase's). `go version`
+go1.27.5; `go list -m -f '{{.GoVersion}}'` prints `1.26.12` (0063 Phase 3 not committed; P1 may run, P2 may not, X19).
+gobble-cli at `15865bc`, go-shared at `f415f1c` (recorded for P2; P1 needs only go-shared's `plant.py`).
+
+Re-ground at HEAD, read only: `internal/proctree/` (six files, 316 lines) as the MADR describes; `git grep -n
+'internal/proctree' -- '*.go'` lists the seven files of P1's Files (`agentproc/abandon_test.go:11`, `agentproc.go:22`,
+`tree.go:7` and its comment at `:11`, `tree_test.go:3`, `tree_windows_test.go:5` and its comment at `:7`,
+`clienthost/terminals.go:15`, `terminals_test.go:17`); `scripts/check_api.py:60` `PACKAGES`, `:65` `REPORTED`
+(`("unstable", "remote")`); `make help` lists `pre-add-check`, `api`, `check-records`, `lint`, `markdownlint`. X5's nine
+GOOS vets over `./internal/proctree/ ./agentproc/ ./clienthost/` at base: 9 of 9 exit 0 on this macOS machine.
+
+**Stopped before the first code edit (deviation, for the owner).** P1's Files name one new test file,
+`proctree/prepare_test.go`, for `TestPrepareKeepsCallerFields` and `TestWithSessionLeadsSession` (both Unix) and
+`TestPrepareRefusesSuspended` (Windows). One file cannot build on both: the session check needs `getsid`
+(`golang.org/x/sys/unix.Getsid`; `syscall` has no `Getsid` on Linux), which does not exist on Windows, and the Windows test
+needs `SysProcAttr.CreationFlags` and `windows.CREATE_SUSPENDED`, which do not exist on Unix; `Pdeathsig` exists only on
+Linux and FreeBSD, so X5's vets of test files on the other Unix systems also rule out a direct field reference. Splitting
+the file is a second test file outside P1's Files list, so the pass stopped with no code written. Nothing changed outside
+the records; nothing staged.
