@@ -12,8 +12,8 @@ import (
 	"time"
 
 	acp "github.com/maccavelli/acp-go-sdk2"
-	"github.com/maccavelli/acp-go-sdk2/internal/proctree"
 	"github.com/maccavelli/acp-go-sdk2/internal/tailbuf"
+	"github.com/maccavelli/acp-go-sdk2/proctree"
 )
 
 // DefaultMaxOutputBytes is the most output a terminal keeps when

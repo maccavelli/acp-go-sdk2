@@ -50,7 +50,7 @@ run.
 | Phase | Files |
 | :--- | :--- |
 | 0 | none (the execution record) |
-| 1 | `internal/proctree/*` → `proctree/*` (moved); `proctree/doc.go` (new, merging `proctree.go`'s doc); `proctree/options.go` (new: `Option`, `WithBreakaway`, `WithSession`); `proctree/tree_unix.go`, `proctree/tree_windows.go`, `proctree/tree_other.go` (`Prepare` with options; the `Tree` keeps acp's shapes until P2); `proctree/prepare_test.go` (new: X3, U6); `agentproc/tree.go`, `agentproc/agentproc.go`, `agentproc/abandon_test.go`, `agentproc/tree_test.go`, `agentproc/tree_windows_test.go`, `clienthost/terminals.go`, `clienthost/terminals_test.go` (the import path only); *(pass 3, D7)* `scripts/check_api.py` (`"proctree"` added to `REPORTED`, with its comment citing this pair; it must land with the move, since a reported package missing from the tree is a tool error), `scripts/test_check_api.py` (`test_proctree_is_reported_and_not_gated`) |
+| 1 | `internal/proctree/*` → `proctree/*` (moved); `proctree/doc.go` (new, merging `proctree.go`'s doc); `proctree/options.go` (new: `Option`, `WithBreakaway`, `WithSession`); `proctree/tree_unix.go`, `proctree/tree_windows.go`, `proctree/tree_other.go` (`Prepare` with options; the `Tree` keeps acp's shapes until P2); ~~`proctree/prepare_test.go` (new: X3, U6)~~ *(2026-12-21, deviation, the owner: **"Split into _unix/_windows tests (Recommended)"**)* `proctree/prepare_unix_test.go` (new, `//go:build unix`: X3's Unix test, U6) and `proctree/prepare_windows_test.go` (new: X3's Windows test); `agentproc/tree.go`, `agentproc/agentproc.go`, `agentproc/abandon_test.go`, `agentproc/tree_test.go`, `agentproc/tree_windows_test.go`, `clienthost/terminals.go`, `clienthost/terminals_test.go` (the import path only); *(pass 3, D7)* `scripts/check_api.py` (`"proctree"` added to `REPORTED`, with its comment citing this pair; it must land with the move, since a reported package missing from the tree is a tool error), `scripts/test_check_api.py` (`test_proctree_is_reported_and_not_gated`) |
 | 2 | from `<gobble-cli>/internal/proctree` at the recorded sha, merged, not copied over: `tree_unix.go` (the ladder into P1's file), `tree_linux.go`, `tree_darwin.go`, `seams.go`, `tree_other.go` → `tree_unix_other.go` (`unix && !linux && !darwin`); acp's `tree_other.go` → `tree_none.go` (`!unix && !windows`, the full API); `tree_windows.go` (`Watch`, `End`, `Release`, `Exit`, `Reaped`, the job's breakaway an option, the wait handle from `WithHandle`); tests `tree_test.go`, `alive_unix_test.go`, `alive_windows_test.go`, `ladder_0087_unix_test.go`, `ladder_0087_linux_test.go`, `ladder_0087_darwin_test.go`, `job_0087_windows_test.go` (ported; the last's env var renamed `PROCTREE_0087_JOB`), `tree_watch_test.go` (new: S20, X3, X6-X9), `job_windows_test.go` (new: S2, U5, X2, X4, L6; *2026-12-21:* X4b); `agentproc/agentproc.go`, `agentproc/inprocess.go`, `agentproc/tree.go`, `agentproc/agentproc_test.go`, `agentproc/child_unix_test.go` (the `parent-stderr-escape` mode), `agentproc/watch_test.go` (new, X1); `clienthost/terminals.go`, `clienthost/terminals_test.go`, `clienthost/terminals_windows_test.go` (new, L7); *(pass 3)* `agentproc/abandon_test.go` (m10: its `attachTree` replacement, a `func(*exec.Cmd) (*proctree.Tree, error)` at `abandon_test.go:25`-`:27`, follows `watchTree`'s `Watch` signature); `proctree/report.go` (new: `Report` with `Status`, `WaitStatus`, built on every GOOS, R91'); `proctree/group_unix.go`, `proctree/group_none.go` (new: `EndGroup`, `ErrProofFailed`, U18); `proctree/group_test.go` (new: U18); `proctree/status_test.go` (new: R91', L13, L14, S19's `TestHookOpVocabulary`); `proctree/job_windows_test.go` gains R92'; `agentproc/watch_test.go` and `clienthost/terminals_test.go` gain X1b |
 | 3 | `proctree/protocol_unix.go`, `proctree/protocol_test.go`, `proctree/fuzz_test.go`, `proctree/supervisor_unix.go`, `proctree/supervisor_linux.go`, `proctree/supervisor_other.go`, `proctree/host_unix.go` (`SupervisorCommand`, `HostPipes`), `proctree/start_unix.go` (`StartLocked`), `proctree/starttime_linux.go`, `proctree/starttime_darwin.go`, `proctree/starttime_other.go`, `proctree/supervisor_test.go`, `proctree/supervisor_linux_test.go`, `proctree/supervisor_windows_test.go`; `proctree/tree_test.go` (its `TestMain` grows the supervisor's dispatch) *(pass 3: and sets L15's hook before `IfAsked`)*; *(pass 3)* `proctree/supervisor_inproc_test.go` (new, package `proctree`: the run driven through its unexported entry on the fake clock, X11b, R91'); `proctree/start_unix.go` with U71b's signature |
 | 4 | `docs/README.md` (two rows), `docs/architecture.md` (the `proctree` section), `CHANGELOG.md` (`Unreleased`), `docs/decisions/0041-MADR-…` and `0029-MADR-…` (if not already in the bootstrap commit), this pair's status, this PLAN's execution record; `docs/reports/NNNN-REPORT-release-notes-v1-39-0.md` (the release notes, its number from `--next` when written) |
@@ -140,6 +140,10 @@ Exit: no blocker; every citation read at HEAD; a difference is a deviation: stop
    cases (S12).
 4. Tests: `TestPrepareKeepsCallerFields`, `TestWithSessionLeadsSession` (both Unix); `TestPrepareRefusesSuspended` (Windows);
    *(pass 3)* `python3 -B -m unittest scripts/test_check_api.py` (S12).
+   *(2026-12-21, deviation.)* The two Unix tests are in `proctree/prepare_unix_test.go` (`//go:build unix`; the session read
+   with `golang.org/x/sys/unix.Getsid`, already a dependency through `golang.org/x/sys`; `Pdeathsig` set by reflection, since
+   the field exists only on Linux and FreeBSD and X5's vets compile test files), the Windows test in
+   `proctree/prepare_windows_test.go`.
 5. Gates, in order: `go build ./...`; `go vet ./...`; the X5 vets (`GOOS=wasip1 GOARCH=wasm`, `GOOS=js GOARCH=wasm`,
    `GOOS=freebsd GOARCH=amd64`, *(pass 3, m9)* `GOOS=openbsd`, `netbsd`, `dragonfly`, `solaris`, `illumos` with
    `GOARCH=amd64`, `GOOS=aix GOARCH=ppc64`, each `go vet ./proctree/ ./agentproc/ ./clienthost/`); ~~`run-heavy -- make
@@ -161,7 +165,8 @@ Exit: no blocker; every citation read at HEAD; a difference is a deviation: stop
    | PL-S12 | S12 | `"proctree"` left out of `REPORTED` (pass 3, D7) | `test_proctree_is_reported_and_not_gated` | this macOS machine (light) |
 
 7. Record: the call-site diff stat; that no line changed outside `proctree/` but the seven import paths and the two comments
-   that name `internal/proctree` (`agentproc/tree.go:11`, `agentproc/tree_windows_test.go:7`).
+   that name `internal/proctree` (`agentproc/tree.go:11`, `agentproc/tree_windows_test.go:7`) *(2026-12-21, deviation: and
+   pass 3's `scripts/check_api.py` and `scripts/test_check_api.py`, step 3's D7 change)*.
 
 Exit: no blocker; every P1 row's test green on its hosts (S1, S12, S19 as of P1, X3's P1 tests, X5's vets, U6); every P1
 plant caught; the execution record updated. The owner commits; no push is a phase exit.
@@ -562,3 +567,105 @@ needs `SysProcAttr.CreationFlags` and `windows.CREATE_SUSPENDED`, which do not e
 Linux and FreeBSD, so X5's vets of test files on the other Unix systems also rule out a direct field reference. Splitting
 the file is a second test file outside P1's Files list, so the pass stopped with no code written. Nothing changed outside
 the records; nothing staged.
+
+### Deviation, P1's test files (2026-12-21)
+
+* **Found:** pass 1's stop above: no one Go file holds both Unix tests and the Windows test of P1's step 4.
+* **Decided:** the owner, **"Split into _unix/_windows tests (Recommended)"**. `proctree/prepare_test.go` becomes
+  `proctree/prepare_unix_test.go` (`//go:build unix`; `golang.org/x/sys/unix.Getsid`; `Pdeathsig` set by reflection) and
+  `proctree/prepare_windows_test.go` (`TestPrepareRefusesSuspended`, with `CREATE_SUSPENDED`).
+* **Files added to P1:** `proctree/prepare_windows_test.go` (the Unix file replaces `prepare_test.go` under a new name).
+  No row, test or plant changes; the MADR asserts no file name here, so it is not amended. `golang.org/x/sys/unix` is
+  already imported (`clienthost/exit_unix.go:10`), so no dependency is added.
+* **Also corrected:** step 7's wording, which predated pass 3's two `scripts/` files.
+
+### P1, pass 2 (2026-12-21)
+
+Base `dd3b220`. The working tree also held another phase's uncommitted work (0063 Phase 3: `go.mod`, CI, `Makefile`,
+scripts and its records), so every gate and plant below ran on a scratch clone holding `dd3b220` plus P1's files alone,
+byte-identical to the tree's (checked file by file). `go version` go1.27.5; `go.mod`'s go line `1.26.12` at the base.
+
+**Built.** `internal/proctree/` moved to `proctree/` (a filesystem move, nothing staged; `git grep -n 'internal/proctree'
+-- '*.go'` empty). `proctree/doc.go` carries the package comment (beta, the three layers, rows cited as `0087 R<n>`), and
+`proctree.go` keeps the two errors. `proctree/options.go`: `Option`, `WithBreakaway()`, `WithSession()`. `Prepare(cmd,
+opts...)` in `tree_unix.go` (`WithSession` sets `Setsid`, so `Setpgid` is left unset; the `Pgid` refusal comes first and
+leaves the `Cmd` unchanged), `tree_windows.go` and `tree_other.go` (options accepted, nothing changed). The `Tree` keeps
+acp's shapes. The seven importing files changed their import path; `agentproc/tree.go:11` and
+`agentproc/tree_windows_test.go:7` changed their comments; `gofmt` re-sorted `clienthost/terminals.go`'s import block,
+since the new path sorts after `internal/tailbuf`. `scripts/check_api.py`: `REPORTED` gains `"proctree"`, with its
+comment citing this pair. `scripts/test_check_api.py` gains `test_proctree_is_reported_and_not_gated`.
+
+**Red at base.** These are the tests written before the code, run on the moved package:
+
+* `go test ./proctree/` (this macOS machine) exits 1. It does not build: `proctree/prepare_unix_test.go:53:19: undefined:
+  proctree.Option`.
+* `GOOS=windows go vet ./proctree/` exits 1: `vet: proctree/prepare_windows_test.go:41:19: undefined: proctree.Option`.
+* `python3 -B -m unittest scripts/test_check_api.py -k test_proctree_is_reported_and_not_gated` exits 1:
+  `AssertionError: 'proctree' not found in ('unstable', 'remote')`.
+
+X3's preserving contract predates this record, so its tests are red at base only by the build. The plants below are the
+behavioural red.
+
+**Green.** Every failure message carries its rows (`[X3]`, `[U6]`, `[X3,U6]`), so the plant tool judges a failure by
+its row.
+
+| Row | Test or gate | Host | Exit |
+| :--- | :--- | :--- | :--- |
+| S1 | `git grep -n 'internal/proctree' -- '*.go'` empty; `go list ./proctree` | this macOS machine | 1 (no match), 0 |
+| S12 | `make api` against `v1.38.0`: 0 incompatible, 11 compatible (`proctree`'s names, added); "reported packages unstable, remote, proctree: 0 incompatible, not gated" | this macOS machine | 0 |
+| S12 | `python3 -B -m unittest scripts/test_check_api.py`: 16 tests, OK | this macOS machine | 0 |
+| S19 | `go doc -short ./proctree` per GOOS class (linux, darwin, freebsd, windows, js/wasm, wasip1/wasm) against P1's list: 11 names, and `AttachDelay` on windows; `Tree`'s methods `Terminate`, `Kill`, `End` | this macOS machine | 0 |
+| X3 | `TestPrepareKeepsCallerFields` (6 subtests) | the Linux machine (phase host); this macOS machine | 0 |
+| X3 | `TestPrepareRefusesSuspended` (4 subtests), `run-on-host --need windows -- go test -count=1 -v -run TestPrepareRefusesSuspended ./proctree/` | a Windows laptop | 0 |
+| X5 | the nine GOOS vets of `./proctree/ ./agentproc/ ./clienthost/` | this macOS machine | 0 (9 of 9) |
+| U6 | `TestWithSessionLeadsSession` (`WithSession`; without) | the Linux machine (phase host); this macOS machine | 0 |
+| — | `go build ./...`, `go vet ./...` | this macOS machine | 0, 0 |
+| — | `run-on-host --need linux --no-wsl --race --with-git -- make pre-add-check FILES=<P1's 20 files>`: "17 file(s) gofmt-clean; both modules linted, vetted and tested (-race -shuffle=on, uncached), tidy, govulncheck" | the Linux machine (phase host) | 0 |
+| — | `run-on-host --host <that machine> --no-wsl --race -- go test -race -count=1 -shuffle=on ./proctree/ ./agentproc/ ./clienthost/`: three packages `ok` | the Linux machine (phase host) | 0 |
+| — | `python3 scripts/check_records.py --check-all` | this macOS machine | 0 |
+
+The repeat rule does not apply: neither new test waits on a goroutine or a timer. Each starts a process and reads its
+output synchronously.
+
+**Plants**, each on a scratch clone of P1's head made by `<go-shared>/scripts/plant.py` at `f415f1c`. On another host,
+the tool and the plants file went with the copy (`run-on-host --extra`).
+
+| Plant | Row | File | Host | Exit | First failing line |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| PL6 | U6 | `proctree/tree_unix.go` (`Setpgid` in place of `Setsid` under `WithSession`) | the Linux machine (phase host) | 0, caught | `prepare_unix_test.go:146: [U6] the helper's getsid(0) = 3034708, want its pid 3034877: it does not lead a session` |
+| PL-X3 | X3 | `proctree/tree_unix.go` (`Prepare` replaces `SysProcAttr`) | the Linux machine (phase host) | 0, caught | `prepare_unix_test.go:76: [X3] Prepare replaced the caller's SysProcAttr` |
+| PL-X3b | X3 | `proctree/tree_windows.go` (the `CREATE_SUSPENDED` refusal removed) | a Windows laptop | 0, caught | `prepare_windows_test.go:33: [X3] Prepare = <nil>, want ErrSuspended` |
+| PL-S12 | S12 | `scripts/check_api.py` (`"proctree"` left out of `REPORTED`) | this macOS machine | 0, caught | `AssertionError: 'proctree' not found in ('unstable', 'remote')` |
+
+`plants: 4 run, 4 caught, 0 not caught` (2 + 1 + 1).
+
+**Gates seen failing.** The light gate script failed three times on its first runs, each a real break found before
+the gate's final run:
+
+* X5's solaris and illumos vets: the helper's `unix.Getpgrp()` returns two values there. The helper now uses
+  `unix.Getpgid(0)`.
+* S19: the script's method pattern missed a receiver with no name.
+* Step 7: the check flagged the moved `internal/proctree/proctree.go`.
+
+A development lint run (not a gate) found `apply` unused under `GOOS=windows`, so it moved into `tree_unix.go`, and found
+an unused `//nolint:gosec`, which was removed. The first launch of the phase-host and Windows runs was stopped before any
+result, because the test messages then gained their row tags; only the runs above count.
+
+**Step 7.** No line changed outside `proctree/` but:
+
+* the seven import paths;
+* the two comments;
+* `clienthost/terminals.go`'s import order;
+* the two `scripts/` files;
+* this PLAN.
+
+The diff stat of `agentproc/` and `clienthost/` against `dd3b220` is 7 files changed, 9 insertions and 9 deletions.
+
+**Not done in P1 (for the owner).** Step 2 lists two items for `doc.go` that are not in it: the test seams and the
+host's `init` contract (L3). The names they describe (`SetClock`, `SetHook`, `IfAsked`) arrive in P2 and P3. A doc that
+named them now would describe an API the package does not have.
+
+**Hosts.** The phase host was the Linux machine pick-host chose for a race run. The Windows test and the Windows plant
+went to the two Windows laptops, one each. Nothing ran in WSL.
+
+Nothing staged. The staging list is in the builder's report.

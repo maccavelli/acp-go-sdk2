@@ -13,8 +13,8 @@ const HasGroups = false
 // HasTree reports that there is no tree of processes to end here.
 const HasTree = false
 
-// Prepare has no group to set up here.
-func Prepare(*exec.Cmd) error { return nil }
+// Prepare has no group to set up here, whatever the options.
+func Prepare(*exec.Cmd, ...Option) error { return nil }
 
 // SetDeathSignal has nothing to set here: there is no Pdeathsig.
 func SetDeathSignal(*exec.Cmd) {}

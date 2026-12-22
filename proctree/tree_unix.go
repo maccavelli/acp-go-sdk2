@@ -18,19 +18,36 @@ const HasTree = true
 
 // Prepare puts the process in a process group of its own, whose ID is its
 // process ID, so that a signal to the group reaches the processes it starts
-// (0027-MADR-agent-process-helper.md, P14). Setsid does as much. It refuses,
-// with ErrPgidSet, a Cmd whose Pgid is set.
-func Prepare(cmd *exec.Cmd) error {
+// (0027-MADR-agent-process-helper.md, P14). Setsid does as much, so Setpgid
+// is set only when Setsid is not: after setsid a setpgid fails with EPERM.
+// WithSession sets Setsid (0087 R6). Prepare keeps every other field the
+// caller set, in the caller's own SysProcAttr, and refuses, with ErrPgidSet
+// and the Cmd unchanged, a Cmd whose Pgid is set
+// (0064-MADR-export-the-process-tree-and-supervisor.md, X3).
+func Prepare(cmd *exec.Cmd, opts ...Option) error {
+	s := apply(opts)
 	if cmd.SysProcAttr == nil {
 		cmd.SysProcAttr = &syscall.SysProcAttr{}
 	}
 	if cmd.SysProcAttr.Pgid != 0 {
 		return ErrPgidSet
 	}
+	if s.session {
+		cmd.SysProcAttr.Setsid = true
+	}
 	if !cmd.SysProcAttr.Setsid {
 		cmd.SysProcAttr.Setpgid = true
 	}
 	return nil
+}
+
+// apply returns the settings opts make.
+func apply(opts []Option) settings {
+	var s settings
+	for _, o := range opts {
+		o(&s)
+	}
+	return s
 }
 
 // SetDeathSignal has the kernel end the process should this one die, where

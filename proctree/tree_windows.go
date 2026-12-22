@@ -27,8 +27,12 @@ const HasTree = true
 // refuses, with ErrSuspended, a Cmd the caller would start suspended itself,
 // since Attach resumes it (0030-MADR-record-initialize-on-arrival.md,
 // "Amendment 2026-10-21, Windows: a process the agent starts before its job
-// assignment", J4 and question 12).
-func Prepare(cmd *exec.Cmd) error {
+// assignment", J4 and question 12). It keeps every other field the caller
+// set, in the caller's own SysProcAttr, and leaves the Cmd unchanged when it
+// refuses (0064-MADR-export-the-process-tree-and-supervisor.md, X3). No
+// option changes what it sets here: WithSession is for Unix, and
+// WithBreakaway is the job's.
+func Prepare(cmd *exec.Cmd, _ ...Option) error {
 	if cmd.SysProcAttr == nil {
 		cmd.SysProcAttr = &syscall.SysProcAttr{}
 	}

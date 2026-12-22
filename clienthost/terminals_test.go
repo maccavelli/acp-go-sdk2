@@ -14,7 +14,7 @@ import (
 
 	acp "github.com/maccavelli/acp-go-sdk2"
 	"github.com/maccavelli/acp-go-sdk2/acptest"
-	"github.com/maccavelli/acp-go-sdk2/internal/proctree"
+	"github.com/maccavelli/acp-go-sdk2/proctree"
 )
 
 // readyWait bounds how long a child may take to start and say it is ready.

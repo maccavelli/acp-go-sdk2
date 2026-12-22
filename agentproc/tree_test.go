@@ -1,6 +1,6 @@
 package agentproc
 
-import "github.com/maccavelli/acp-go-sdk2/internal/proctree"
+import "github.com/maccavelli/acp-go-sdk2/proctree"
 
 // hasGroups reports that the agent runs in a process group Close can signal.
 const hasGroups = proctree.HasGroups

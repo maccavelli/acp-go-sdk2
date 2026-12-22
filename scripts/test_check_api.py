@@ -205,6 +205,14 @@ class PackagesTest(unittest.TestCase):
         self.assertIn("remote", check_api.REPORTED)
         self.assertNotIn("remote", check_api.PACKAGES)
 
+    def test_proctree_is_reported_and_not_gated(self) -> None:
+        # Package proctree is beta while the host record it serves is in flight:
+        # its breaks are listed, not gated
+        # (0064-MADR-export-the-process-tree-and-supervisor.md, S12).
+        self.assertIn("proctree", check_api.REPORTED)
+        self.assertNotIn("proctree", check_api.PACKAGES)
+        self.assertTrue(check_api.has_package(check_api.ROOT / "proctree"))
+
 
 if __name__ == "__main__":
     unittest.main()

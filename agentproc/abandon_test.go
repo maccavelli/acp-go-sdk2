@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/maccavelli/acp-go-sdk2/internal/proctree"
+	"github.com/maccavelli/acp-go-sdk2/proctree"
 )
 
 // TestStartAbandonsUnattachedAgent requires Start, when it cannot attach the

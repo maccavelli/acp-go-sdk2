@@ -19,7 +19,7 @@ import (
 	"time"
 
 	acp "github.com/maccavelli/acp-go-sdk2"
-	"github.com/maccavelli/acp-go-sdk2/internal/proctree"
+	"github.com/maccavelli/acp-go-sdk2/proctree"
 )
 
 // defaultGrace is how long each step of Close waits for the agent when
