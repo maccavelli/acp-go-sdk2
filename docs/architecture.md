@@ -11,8 +11,8 @@ This repository is the Go module `github.com/maccavelli/acp-go-sdk2`, package
 `acp`, at the repository root, package `agentproc` in `agentproc/`, which
 starts an agent as a child process and stops it, package `clienthost` in
 `clienthost/`, the terminal and file-system methods a client runs for the
-agent, package `internal/proctree`, the process-tree code the two share,
-package `unstable` in `unstable/`, the API the unstable schema adds beyond the
+agent, package `proctree` in `proctree/`, the process-tree code the two share,
+exported, beta, for a host that supervises tools of its own, package `unstable` in `unstable/`, the API the unstable schema adds beyond the
 frozen manifest, package `remote` in `remote/`, ACP over Streamable HTTP and
 WebSocket (all below), and package `acptest` in `acptest/`, which stands
 up a connection pair for a test
@@ -1164,7 +1164,7 @@ item 1, keeps package `acp` on its `v1` promise while the unstable schema moves.
 caller configures, or, through `InProcess`, a serve function run in this
 process (0042-MADR-in-process-agent-runner.md, item 1). `Process` holds either
 behind the unexported `agent` interface of the five operations its steps and
-its watcher use: `closeInput`, `terminate`, `kill`, `wait` and `end`.
+its watcher use: `closeInput`, `terminate`, `kill`, `exited` and `reap`.
 `childAgent` holds a child's `Cmd`, `sharedClose` input and tree, and
 `inProcessAgent` a serve function's goroutine and pipe ends. `Command.Start` refuses a `Cmd` already started or whose
 `Stdin` or `Stdout` is set, then gives the agent two `os.Pipe`s it owns: with
@@ -1174,37 +1174,33 @@ grace, so a `Stderr` writer that a process the agent started still holds
 neither keeps `Wait` waiting nor makes `Close` escalate before the agent's exit
 is seen.
 
-The agent's tree is per platform, in `internal/proctree`, which `clienthost`
-shares (0041-MADR-close-the-gaps-the-consumers-wait-on.md, question 1):
-`tree_unix.go`, `tree_windows.go` and `tree_other.go`. On Unix `Prepare` sets
-`Setpgid`, unless `Setsid` is set, and refuses a non-zero `Pgid` with
-`ErrPgidSet`; `SetDeathSignal`, on Linux and FreeBSD, sets `Pdeathsig` to
-SIGKILL when the caller set none (`deathsig_pdeathsig.go`; `deathsig_none.go`
-elsewhere on Unix); `Terminate` and `Kill` signal the group, and `Kill` the
-process itself too. On Windows `Prepare` adds `CREATE_SUSPENDED` to the
-caller's `CreationFlags`, refusing a command that has it already with
-`ErrSuspended`, and `Attach` puts the process in a job object with
-`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` and `JOB_OBJECT_LIMIT_BREAKAWAY_OK`,
-through `os.Process.WithHandle`, then resumes it (`resume`: a thread
-snapshot, `OpenThread`, `ResumeThread`), so nothing it starts precedes the
-assignment (0030-MADR-record-initialize-on-arrival.md, the Windows
-amendment); a process started with `CREATE_BREAKAWAY_FROM_JOB` leaves the job.
-`AttachDelay`, zero in production, lets a test make the assignment late.
-There is no terminating signal, and `Kill` ends the job. Elsewhere, `js`,
-`wasip1` and `plan9`, only the process is killed. `agentproc/tree.go`'s
-`prepare` calls `Prepare` and then `SetDeathSignal`, and gives the two
-refusals `agentproc`'s own texts. `agentproc` builds `golang.org/x/sys` for
-Windows alone, its `windows` package; `clienthost` builds its `unix` package
-too, on Unix, for the names of signals.
+The agent's tree is a `proctree.Tree` (see "The process tree" below), which
+`clienthost` uses too (0041-MADR-close-the-gaps-the-consumers-wait-on.md,
+question 1; 0064-MADR-export-the-process-tree-and-supervisor.md).
+`agentproc/tree.go`'s `prepare` calls `proctree.Prepare` and then
+`SetDeathSignal`, and gives the two refusals, `ErrPgidSet` and
+`ErrSuspended`, `agentproc`'s own texts; `watchTree`, which `Start` calls once
+the agent has started, is `proctree.Watch` with `WithBreakaway`, so the
+agent's Windows job still allows breakaway
+(0030-MADR-record-initialize-on-arrival.md, the Windows amendment).
+`reportError` turns the tree's `Report` into the agent's error: the reap's,
+or, when a process of the agent's survived SIGKILL and the reap went on off
+the call, one worded as `os.ProcessState` words the agent's own status, which
+is not an `*exec.ExitError`, or one saying the status is unknown. `agentproc`
+builds `golang.org/x/sys` for Windows alone, its `windows` package;
+`clienthost` builds its `unix` package too, on Unix, for the names of signals.
 
 `run` starts the agent and waits for it on one goroutine, locked to its OS
-thread until the agent is reaped: Linux sends a `Pdeathsig` when the thread
+thread until the agent has exited: Linux sends a `Pdeathsig` when the thread
 that started the child ends, which may be long before the process does
-(0029-MADR-unix-client-death-pdeathsig.md). Two goroutines tie the process to
-the connection. The watcher, which `run` becomes once `Start` has connected,
-alone calls `Cmd.Wait`, as os/exec requires; when it returns, it ends what is left of the
-tree under the lock that marks the agent exited, after which nothing is
-signalled, closes `Done`, gives the connection up to the grace to read to the
+(0029-MADR-unix-client-death-pdeathsig.md), and once the agent has exited the
+signal has nothing left to act on, so the thread is not held for the reap.
+Two goroutines tie the process to the connection. The watcher, which `run`
+becomes once `Start` has connected, waits on the tree's `Exit`, marks the
+agent exited under the lock, after which nothing is signalled, and then
+`reap` ends what is left of the tree and reaps the agent through `End(0)`,
+the group's SIGTERM, SIGCONT and SIGKILL before the reap; the watcher
+records the result, closes `Done`, gives the connection up to the grace to read to the
 end of the agent's output, and closes it. The monitor stops the agent when the
 connection ends first. `Close` runs, once, its steps: close the agent's input,
 which the connection shares through `sharedClose`, so the two closes never
@@ -1216,8 +1212,9 @@ the agent's last output is not lost
 item 1). `Kill` closes `hurry`, through `hurryUp`, and runs the same steps: a
 closed `hurry` ends each wait at once, the watcher's included, and skips
 SIGTERM, so a `Close` in progress kills too. `Wait` waits for both goroutines
-and the connection, drains the taps, and returns `agentError`: the agent's
-error, `Cmd.Wait`'s for a child and `Serve`'s in process, with `ErrTerminated` or `ErrKilled` joined before it by
+and the connection, drains the taps, and returns `agentError`, the same error
+on every call: the agent's error, `reap`'s for a child and `Serve`'s in
+process, with `ErrTerminated` or `ErrKilled` joined before it by
 the step that ended the agent, unless it wraps that sentinel already, as an
 in-process `Serve` that returns its context's cause does; and the stderr tail
 under `JoinStderrTail`. `agentError` reads only what was recorded under the
@@ -1335,19 +1332,24 @@ promoted at all.
 - `Terminals` (`terminals.go`) runs each `terminal/create`'s command, as its
   `Command` field builds it, `DirectCommand` when nil. That field is where a
   client applies its policy. Each command gets an `os.Pipe` for its standard
-  output and error, so `Cmd.Wait` returns at the exit, and a process group or
-  job through `internal/proctree`, but no death signal: a `Pdeathsig` follows
-  the starting thread, and a handler's thread is not kept. A terminal's waiter
-  ends what is left of the tree at the exit, under the lock that marks it,
-  after which kill sends nothing, and waits up to a second for the rest of the
-  output. Release kills, waits for the exit, and closes the pipe. `Close`
-  releases every terminal.
+  output and error, and a process group or job through `proctree.Watch` with
+  `WithBreakaway`, but no death signal: a `Pdeathsig` follows the starting
+  thread, and a handler's thread is not kept. A terminal's waiter waits on the
+  tree's `Exit`, marks the terminal ended under its lock, after which kill
+  sends nothing, then, outside the lock, so that a kill is never held by it,
+  ends what is left of the tree and reaps the command through `End(0)`, and
+  waits up to a second for the rest of the output. Release kills, waits for
+  the exit, and closes the pipe. `Close` releases every terminal.
 - The output (`terminals.go`) is kept to the request's `outputByteLimit` and
   `MaxOutputBytes`, the smaller, cut from the front at a character boundary
   once it has grown 64 KiB past the limit, and read with a character the
   command has not finished held back while it runs.
 - The exit status (`exit_unix.go`, `exit_other.go`) is a signal's name, such as
-  `SIGKILL`, through `golang.org/x/sys/unix`, or the exit code.
+  `SIGKILL`, through `golang.org/x/sys/unix`, or the exit code: the
+  command's `ProcessState` when the reap was on the call, and the tree's
+  `Report.Status` when a process that survived SIGKILL put the reap off the
+  call; with no status read then, the exit is unknown, neither code nor
+  signal.
 - `Files` (`files.go`) reads a file's lines by 1-based `line` and `limit`, each
   with its end, through a 64 KiB `bufio.Reader` that stops at the last line it
   returns, counting in `uint64`; with neither, it reads the whole file into a
@@ -1366,6 +1368,77 @@ Its tests run the test binary as the terminal's command, in a mode an
 environment variable names, under a goroutine-leak guard, and serve the
 methods over `acptest.Connect` with `Terminals`, `Files` and `Refusals`
 embedded together, as the package doc shows.
+
+## The process tree
+
+`proctree` ([0064-MADR-export-the-process-tree-and-supervisor.md](decisions/0064-MADR-export-the-process-tree-and-supervisor.md))
+runs a process in a process group or job object of its own, so that ending
+it ends what it started. `agentproc` and `clienthost` use it, and a host that
+supervises tools of its own imports it; gobble-cli is the consumer it was
+exported for. It is **beta**: its API may change in a minor release, with a
+record that lists the change, and `scripts/check_api.py` reports it beside
+`unstable` and `remote` without gating it. The package doc (`doc.go`)
+describes its three layers:
+
+- **The tree start.** `Prepare` readies a `Cmd` before it starts, with the
+  options `WithSession` and `WithBreakaway` (`options.go`). On Unix
+  (`tree_unix.go`) it sets `Setpgid`, or `Setsid` with `WithSession`, and
+  refuses a non-zero `Pgid` with `ErrPgidSet`; `SetDeathSignal`, on Linux and
+  FreeBSD, sets `Pdeathsig` to SIGKILL when the caller set none
+  (`deathsig_pdeathsig.go`; `deathsig_none.go` elsewhere). On Windows
+  (`tree_windows.go`) `Prepare` adds `CREATE_SUSPENDED`, refusing a command
+  that has it already with `ErrSuspended`, and `Watch` puts the process in a
+  job object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, and
+  `JOB_OBJECT_LIMIT_BREAKAWAY_OK` with `WithBreakaway`, through
+  `os.Process.WithHandle`, then resumes it, so nothing it starts precedes the
+  assignment. `StartLocked` (`start_unix.go`) starts and watches a `Cmd` from
+  a goroutine locked to its thread until the leader has exited, which a Linux
+  `Pdeathsig` needs.
+- **The tree and its ladder.** `Watch` returns the `Tree` of a started
+  command; `Attach` is the tree of a process its caller reaps itself. `Exit`
+  closes at the leader's exit, unreaped: on Linux `waitid` with `WNOWAIT`
+  (`tree_linux.go`), on macOS a `kqueue` `NOTE_EXIT` (`tree_darwin.go`), on
+  other Unix systems the reap itself (`tree_unix_other.go`). `End(grace)`
+  ends the tree in one ladder: SIGTERM and SIGCONT to the group, the grace
+  while live members remain, SIGKILL, a per-member fallback where the group
+  cannot be signalled, and only then the reap; on Windows the job terminated,
+  then the reap. It returns a `Report` (`report.go`): the leader's
+  `WaitStatus`, what was still there `WaitDelay` after the SIGKILL
+  (`Survivors`), in which case the leader is reaped off the call once they
+  are gone and `Reaped` closes then, and what could not be signalled. On a
+  tree `Attach` made, `End` sends SIGTERM to the group once. `EndGroup`
+  (`group_unix.go`) runs the ladder on a group whose leader is not this
+  process's child, while the caller's proof holds. `Release` frees what the
+  tree holds, on Windows the job's handle. Elsewhere, `js`, `wasip1` and
+  `plan9`, only the process is killed (`tree_none.go`).
+- **The supervisor**, on Unix: a process of the host's own binary that ends a
+  tool's tree for it. The host's `main` calls `IfAsked` first, which serves
+  as the supervisor when the `Config`'s sentinel is set
+  (`supervisor_unix.go`, `supervisor_linux.go`, which makes the supervisor a
+  subreaper), and returns at once otherwise. The host builds its command with
+  `SupervisorCommand`, starts it, calls `HostPipes.Started`, and reads its
+  lines from `HostPipes.Lines` with a `LineReader` (`host_unix.go`,
+  `protocol_unix.go`). The wire format is one line each, version
+  `ProtocolVersion` 1: `ready`, then `started` or `failed`, any `warn`,
+  `stuck`, and `exit` with the tool's raw wait status. At the tool's exit,
+  SIGTERM, SIGINT, SIGHUP, the host's end of file on `HostPipes.HostEnd`, or a
+  signal the runtime would dump on, the supervisor runs the ladder with the
+  host's grace. `StartTime` reads the start time a `started` line carries
+  (`starttime_*.go`).
+
+The test seams are in `seams.go`: the ladder's timers come from the clock
+`SetClock` sets, a `FakeClock` in tests, and `SetHook` records each step as an
+`Event` whose `Op` is one of a fixed vocabulary.
+
+Checks that guard it: one test per decided row of the record's state table,
+listed in its PLAN, among them the ladder tests ported with the code
+(`ladder_0087_*_test.go`, `job_0087_windows_test.go`), the Windows job's
+(`job_windows_test.go`), the supervisor's (`supervisor_test.go`,
+`supervisor_linux_test.go`, `supervisor_inproc_test.go`), the protocol's
+(`protocol_test.go`) and `FuzzSupervisorProtocol`. Its `TestMain`
+(`tree_test.go`) calls `IfAsked` first, as a host's `main` does, so that the
+test binary, re-executed through `SupervisorCommand`, is the supervisor, and
+runs the helper processes the tests start.
 
 ## The remote transport
 
@@ -1559,7 +1632,7 @@ go.mod                    the SDK module
 *.go                      package acp: hand-written and *_gen.go files
 agentproc/                package agentproc: an agent as a child process or in this process, started and stopped
 clienthost/               package clienthost: terminals and files a client serves for the agent
-internal/proctree/        package proctree: a process group or job, for agentproc and clienthost
+proctree/                 package proctree (beta): a process group or job, its ladder, and the Unix supervisor; for agentproc, clienthost and hosts
 internal/tailbuf/         package tailbuf: a stream's end within a limit, cut at a character, for clienthost and ToolCallStream
 unstable/                 package unstable: doc.go, and unstable_gen.go when the unstable schema adds API
 remote/                   package remote: ACP over Streamable HTTP and WebSocket, client and server

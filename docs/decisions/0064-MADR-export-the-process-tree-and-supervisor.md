@@ -413,7 +413,7 @@ PL16b, PL17a, PL17b, ~~PL18a, PL18b,~~ PL58, PL59a, PL59b, PL61c, PL75, PL76, PL
 row as integration guards, plus
 `TestTreeLadderSupervisorFromSDK_0087` and `TestLadderMovedToSDK_0087` in its P3. Every moved plant runs again at the tag
 candidate (X18). No `replace` directive and no `go.work` reaches this module from gobble, in a tree or in a plant run (S11);
-the consumer run of X20 uses a `go.work` that lives only in its scratch directory, which is the owner's reading of R76.
+the consumer run of X20 uses ~~a `go.work` that lives only in its scratch directory~~ *(amended 2026-12-22)* a `replace` written into each scratch consumer clone's `go.mod`, which is the owner's reading of R76.
 
 *(Record pass 3, 2026-12-21.)* Four more of gobble's plants move here with the code they break: PL18a and PL18b (D3, the
 group ladder `EndGroup`, row U18) and PL91 and PL92 (D1, rows R91' and R92'), all in P2. gobble keeps the plant of its own
@@ -459,7 +459,7 @@ Rows amended in place, their pass 2 text struck through: S12 (D7), S19 (m9), X1 
 | S8 | Windows and the supervisor | out of scope (0087 R4, R5: Windows gets the start and the job only) | no supervisor on Windows; L4 covers the sentinel there | — | — |
 | S9 | gobble names in the package | decided (0087 R75) | no host name in non-test files; P2 rewrites the 13 hits in the copied files (`tree_unix.go` 9; `tree_linux.go`, `tree_darwin.go`, `tree_other.go`, `tree_windows.go` 1 each) | gate: `git grep -n -iE 'gobble\|ledger\|registry' -- 'proctree/' ':!proctree/*_test.go'` empty (P2, P3) | — |
 | S10 | the thirteen ladder plants | decided (0087 R76) | each on a scratch clone of P2's head, on its killing test's host (P2's table) | the P2 plant log | the thirteen |
-| S11 | `replace`, `go.work`, forks | decided (0087 R75, R76) | none in this tree or in a plant run; gobble consumes the tag; X20's scratch `go.work` is outside both | gate: no `replace` line in either `go.mod`, no `go.work` in the tree (P4) | — |
+| S11 | `replace`, `go.work`, forks | decided (0087 R75, R76) | none in this tree or in a plant run; gobble consumes the tag; X20's ~~scratch `go.work`~~ *(amended 2026-12-22)* scratch-clone `replace` is outside both | gate: no `replace` line in either `go.mod`, no `go.work` in the tree (P4) | — |
 | S12 | API compatibility and the floor | decided (this record; the floor by X19) *(beta and the gate: the owner, 2026-12-21, D7: **"Beta, breaks reported (Recommended)"**)* | ~~additive exported API; `make api` reports 0 incompatible; the package marked beta; the floor is 0063's (X19), not this record's~~ *(pass 3:)* the gated packages (`""`, `agentproc`, `acptest`, `clienthost`) keep additive exported API and `make api` reports 0 incompatible for them; `proctree` is beta while gobble-cli's 0087 is in flight and is in `scripts/check_api.py`'s `REPORTED`, so its incompatible changes are listed, not blocked; a later record drops beta and moves it to `PACKAGES` once 0087 P4 has landed; the floor is 0063's (X19), not this record's | `make api` (P1, P2, P3, P4: 0 incompatible in the gated packages; `proctree` listed under its reported section); `test_proctree_is_reported_and_not_gated` (`scripts/test_check_api.py`, P1) | PL-S12: `proctree` left out of `REPORTED` (P1) |
 | S13 | 0041, 0029, 0030 | decided (this record) | 0041 and 0029 gain dated notes; 0030 untouched | `make check-records` (P4) | — |
 | S14 | the tag | decided (this record) | the owner's act; this pair cuts nothing | P4's last step waits for the owner's word | — |
@@ -489,7 +489,7 @@ Rows amended in place, their pass 2 text struck through: S12 (D7), S19 (m9), X1 
 | X17 | the moved plants of the start and the supervisor | decided (the owner: **"Plant tables per phase; re-run at the tag (Recommended)"**) | a plant table per phase, as "Plants move with the code" lists, each with its killing test here and its host | the P1, P2 and P3 plant logs | as listed |
 | X18 | plants caught at the tag gobble requires | decided (the same ruling) | every moved plant re-run on its host at the tag candidate, P4's final commit, logged | the P4 plant log | as listed |
 | X19 | the Go floor | decided (the owner: **"Raise acp-go-sdk2's floor to 1.27"**, then **"go 1.27.5, matrix drops to one Go (Recommended)"**) | carried by `0063-MADR-pin-go-1-27-5-and-floor-1-26-12.md`'s amendment of 2026-12-19 and `0063-PLAN-pin-go-1-27-5-and-floor-1-26-12.md` Phase 3, committed before this PLAN's P2 | gate: `go list -m -f '{{.GoVersion}}'` prints `1.27.5` (P0, P2) | — |
-| X20 | consumer compatibility before the tag | decided (the owner: **"option 3 + magic-cli-remote"**) | a read-only run of both consumers — gobble-cli's `acpclient` and `acpserver`, magic-cli-remote's `internal/provider/acpagent` and `internal/wirecap` — on scratch clones against the candidate commit, through a `go.work` that lives only in the scratch directory, never in a tree or a plant run, logged before the owner's `v1.39.0` tag; this is the owner's reading of 0087 R76 | the P4 consumer log (each consumer's suite of those packages exits 0) | — |
+| X20 | consumer compatibility before the tag | decided (the owner: **"option 3 + magic-cli-remote"**) | a read-only run of both consumers — gobble-cli's `acpclient` and `acpserver`, magic-cli-remote's `internal/provider/acpagent` and `internal/wirecap` — on scratch clones against the candidate commit, through ~~a `go.work` that lives only in the scratch directory~~ *(amended 2026-12-22, "Owner ruling on X20's check", below:)* a `replace` that `go mod edit` writes into each scratch consumer clone's `go.mod`, pointing at the candidate's clone, never in a tree or a plant run, logged before the owner's `v1.39.0` tag; this is the owner's reading of 0087 R76 | the P4 consumer log (each consumer's suite of those packages exits 0) | — |
 | L1 | R16's status set; the core bit | decided (the review's recommendation) | `DecodeExit` returns `WaitStatus` with `CoreDumped`; the relay test covers 0, 3, SIGTERM, SIGKILL, SIGQUIT, SIGABRT, SIGSEGV, SIGUSR1, SIGPIPE | `TestDecodeExit` (a table with each, the core bit set and clear) (P3) | *(pass 3, m8)* PL-L1: the core bit mask `0x40` in place of `0x80` |
 | L2 | line bounds | decided (the review's recommendation) | 4096 bytes with the LF; sanitised text; `ErrLineTooLong`; one writer mutex | `TestLineBounds` (P3) | PL-L2: the decoder reads an unbounded line |
 | L3 | the host's package `init` functions run before the hook | out of scope here (the host's code; gobble's archtest, 0087 R75's `TestTreeLadderSupervisorFromSDK_0087`, guards it) | the package doc states the contract | — | — |
@@ -907,6 +907,26 @@ returns. The row and the doc comment say so; the code is unchanged.
 No row is struck. L30 to L36 are new; S19 and L5 are amended in place. P3 gains ten plants (PL-L30a, PL-L30b, PL-L31a,
 PL-L31b, PL-L32 to PL-L36, PL-L5b; 75 in all, with PL-X1b's re-run 76). Counts: 95 rows; 93 decided, 2 out of scope (S8,
 L3), 0 open.
+
+## Owner ruling on X20's check, 2026-12-22
+
+P4's second pass found that X20's `go.work` made `go list -m -f '{{.Dir}}'` print all three workspace modules, so
+gobble-cli's `TestGobbleACPBinary` (`acpserver/binary_test.go:130`), whose `buildGobble` takes the module directory from
+that command, failed on both hosts. Every other test passed, and magic-cli-remote passed on both. The finding is a test
+assumption in gobble-cli, not a regression of this record. The owner ruled, 2026-12-22, quoted: **"Change the check, not
+gobble (Recommended)"**.
+
+* **Row X20, amended in place.** The consumer run no longer uses a `go.work`. Each scratch consumer clone gets
+  `go mod edit -replace github.com/maccavelli/acp-go-sdk2=<path to the candidate's clone>` in its own `go.mod`. The clones
+  are scratch; nothing goes into any repository tree, and no `go.work` exists. The test column is unchanged: each
+  consumer's suite of the named packages exits 0 on this macOS machine and on the Linux machine.
+* **Row S11, amended in place.** The scratch-clone `replace` is outside every tree and every plant run, as the `go.work`
+  was.
+* **Follow-up for gobble-cli, not in this record's scope.** `buildGobble` assumes a single-module `go list -m`; under a
+  workspace it prints one directory per module. gobble-cli should take the directory in a way that holds in a workspace
+  (for example `go list -m -f '{{.Dir}}' <its own module path>`), or document that its tests do not run in one.
+
+No row is added or struck. Counts are unchanged.
 
 ## More Information
 

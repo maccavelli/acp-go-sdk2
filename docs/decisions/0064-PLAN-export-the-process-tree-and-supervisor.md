@@ -464,10 +464,13 @@ updated. The owner commits.
 4. **X18**: every plant of P1, P2 and P3 re-run on its host against the tag candidate, each on a fresh scratch clone, logged
    as in P1's step 6 with the candidate's sha.
 5. **X20, the consumer run** (read only, `<scratch>/consumers/`): clone gobble-cli and magic-cli-remote into
-   `<scratch>/consumers/`; write `<scratch>/consumers/go.work` with `go 1.27.5` and `use` lines for the candidate's clone and
-   the two consumer clones; never in any tree, never in a plant run. Run, each through the host queues, on this machine and
+   `<scratch>/consumers/`; ~~write `<scratch>/consumers/go.work` with `go 1.27.5` and `use` lines for the candidate's clone and
+   the two consumer clones~~ *(amended 2026-12-22, owner ruling in the MADR's "Owner ruling on X20's check": write no
+   `go.work`; run `go mod edit -replace github.com/maccavelli/acp-go-sdk2=<candidate's clone>` in each consumer clone)*;
+   never in any tree, never in a plant run. Run, each through the host queues, on this machine and
    on the Linux host: `go test -race -count=1 ./acpclient/... ./acpserver/...` in gobble-cli's clone and `go test -race
-   -count=1 ./internal/provider/acpagent/... ./internal/wirecap/...` in magic-cli-remote's, with `GOWORK` set to that file.
+   -count=1 ./internal/provider/acpagent/... ./internal/wirecap/...` in magic-cli-remote's, ~~with `GOWORK` set to that
+   file~~ *(amended 2026-12-22)* with `GOWORK=off`.
    Log each command, its exit code and its last lines. A failure is a deviation: stop and report; the tag waits. This is the
    owner's reading of 0087 R76 (X20).
 6. The execution record complete; this PLAN set `complete` only after steps 3 to 5; the release-notes report written; then
@@ -1336,3 +1339,207 @@ text only:
 
 Re-checked once each on this macOS machine: gofmt, `go vet ./proctree/`, the S19 and L5 doc gates, check_records and
 markdownlint.
+
+### P4, pass 1 (2026-12-22)
+
+Base `3fed9d4` (P3), clean tree, `origin/main` at `9f34f17` (`git ls-remote` agrees). The outgoing commits, which the
+pre-push run covers: `dd3b220` (this pair), `bbbb38e` and `03bbf60` (0063 Phase 3), `0e0aaee` (P1), `8ff47a4` (P2),
+`3fed9d4` (P3). Every run below ran on a fresh clone of `3fed9d4`, never in the tree; the edits of steps 1 and 2 are
+docs only, so a candidate commit that adds them to `3fed9d4` meets m11's docs-only rule against the runs here.
+
+**Re-grounded.** `git tag --list 'v1.3*'` ends at `v1.38.0`, so the next free minor is `v1.39.0`. `make api` against
+`v1.38.0`: 42 lines "compatible: proctree: …: added", "against v1.38.0: 0 incompatible, 42 compatible", "reported
+packages unstable, remote, proctree: 0 incompatible, not gated", exit 0. The gated packages have no exported change, so
+the release is a minor by the new package and the floor (S12). `python3 scripts/check_records.py --next` printed
+`0065`. Go is `go1.27.5` on each of the three hosts (`go version`, logged).
+
+**Steps 1 and 2, the edits** (docs only, unstaged):
+
+* `CHANGELOG.md` `Unreleased`: three entries above 0063's: `proctree` added and beta, with its three layers and
+  `make api`'s 42 names (S12); `agentproc`'s and `clienthost`'s ladder at the leader's exit (X1); the return past a
+  survivor of SIGKILL, whose error is not an `*exec.ExitError`, the unknown status, `Wait`'s one error and the
+  terminal's unknown exit (X1b, L16, L22, L24, L25). The floor's entry from 0063 stays. The heading stays `Unreleased`
+  as step 1 says; `RELEASING.md` has the release's PLAN turn it into `## v1.39.0 — <date>` with the report's link, at
+  the tag.
+* `docs/architecture.md`: a section "The process tree" (the three layers per platform file, beta and reported, the
+  consumers, the wire format in one line, the test seams and the checks, the MADR linked); the stale
+  `internal/proctree` references in "What it is", "The agent process helper", "The client hosts" and "Tree" made
+  `proctree`; and what P2 and P3 made false there: the `agent` interface's `exited` and `reap`, the thread unlocked at
+  the exit, the watcher's reap through `End(0)`, `Wait`'s one error, the terminal's `End` outside its lock, and its
+  exit status from `Report.Status` or unknown.
+* The dated notes of step 2, which the bootstrap commit did not carry: 0041's "Not chosen" entry and 0029's
+  supervising-process passage, "(Amended 2026-12-19: … superseded by 0064-MADR-export-the-process-tree-and-supervisor.md;
+  see there.)".
+* `docs/reports/0065-REPORT-release-notes-v1-39-0.md`, the release notes, with its row in `docs/README.md`.
+* `docs/README.md`: this pair's two rows (the MADR's row counts now 95 rows, 93 decided, 2 out of scope, 0 open), and
+  0029's and 0041's rows naming the dated notes.
+
+**Step 3b, the three-host run** (`go test -race -count=1 -shuffle=on -timeout 1800s ./...`, then the same in
+`cmd/generate` with `go -C cmd/generate`; `-shuffle=on` on every host and `-race` on Windows cover 0063's pre-push list
+too):
+
+| Host | Suite | Exit |
+| :--- | :--- | :--- |
+| the Linux machine, `run-on-host --need linux --no-wsl --race` | root module: 12 packages `ok`, 1 with no test files (137 s) | 0 |
+| the Linux machine | `cmd/generate`: 7 packages `ok` (170 s) | 0 |
+| this macOS machine, `run-heavy` | root module: 12 packages `ok` (`proctree` 55.1 s) | 0 |
+| this macOS machine | `cmd/generate`: 7 packages `ok` | 0 |
+| a Windows laptop, `run-on-host --need windows --race` | root module: 12 packages `ok` (`proctree` 19.1 s) | 0 |
+| a Windows laptop | `cmd/generate`: 7 packages `ok` (200 s) | 0 |
+
+No `--- FAIL`, `FAIL`, `panic` or `DATA RACE` line in any log.
+
+**The repeat rule's Linux leg** (`env GOMAXPROCS=2 go test -race -count=50 -timeout 7000s -v`, the Linux machine,
+`--race`), at the full count of 50:
+
+* `./proctree/`: every timing test of P2 and P3 that builds on Linux, 73 tests: the ported ladder tests and
+  `TestLadderGraceIsCallerProvided_0087`, `tree_watch_test.go`'s, `status_unix_test.go`'s, `group_unix_test.go`'s,
+  `TestTerminateReachesGrandchild`, `TestKillReachesGrandchild`, `TestSupervisor*` (with `supervisor_linux_test.go`'s
+  and `supervisor_inproc_test.go`'s), `TestIfAskedServesAndExits`, `TestHookRefusesSentinelWithoutPipes`,
+  `TestToolInheritsNoSupervisorPipe`, `TestHostPipes*`, `TestStartLocked*`, `TestSubreaper*`,
+  `TestAdoptedReaperSkipsWithoutLeader`, `TestStartTimeMatchesKernel`, `TestLineBounds`, `TestLineReaderClose*`.
+  `ok … 3174.822s`, exit 0; 3,650 `--- PASS` lines, 50 for each of the 73.
+* `./agentproc/` and `./clienthost/`: `watch_test.go`'s seven, `TestStderrHeldByDescendant`,
+  `TestTerminalLeftoverIgnoringTermDies`, `TestKillTerminalNotBlockedByEnd`, `TestTerminalExitWithSurvivor`,
+  `TestTerminalUnknownExit`, `TestTerminalEndsTree`: `ok … 158.771s` and `ok … 51.271s`, exit 0; 650 `--- PASS`
+  lines, 50 for each of the 13.
+
+The per-test count was read by a scratch counter, which was first seen to fail when asked for 49 (`FAIL
+TestAgentLeftoverIgnoringTermDies: {'PASS': 50}`, exit 1).
+
+**Gates** (this macOS machine, on the tree with the edits): `make pre-add-check FILES=<the seven edited files>`
+("only docs-safe files named; no Go check runs"), `make check-records`, `make markdownlint` (61 files, 0 issues),
+`make check-tools`, `make disclosure-check` (919 tracked files, 0 findings): exit 0 each. S11: no `replace` line in
+either `go.mod` and no `go.work`. `make api` as above.
+
+**The disclosure guard** (`python3 scripts/push_guard.py`, which feeds `~/.global-git-hooks/github-disclosure.py
+pre-push origin <url>` the line `refs/heads/main 3fed9d4… refs/heads/main 9f34f17…`): **exit 1, the push refused.**
+`bbbb38e` added to `0063-PLAN-pin-go-1-27-5-and-floor-1-26-12.md:377` the Linux machine's host name, which the guard's
+deny list holds. The redact helper's dry run finds that one line and no other in the tracked tree; the files of this
+pass hold none. A fix committed on top does not clear the guard, since it reads every outgoing commit; the fix
+rewrites unpushed history, which is the owner's. Not ready to push.
+
+**Not done in this pass.** Step 3's commit of the candidate (the owner's), X18's plant re-run (step 4) and X20's
+consumer run (step 5), which this pass's brief did not include; the PLAN stays `in-progress`. The tag (step 7) is the
+owner's.
+
+**Found, outside P4's Files** (follow-ups unless the owner pulls them in): `tools/platforms.py` (`PKGS`) and
+`tools/README.md` still name `./internal/...`, so the per-platform lint and vet no longer reach `proctree`, which P1
+moved out of `internal/`; the X5 vets of this PLAN cover it until then.
+
+### Owner ruling on the guard's refusal, and the rewritten history (2026-12-22)
+
+Found in P4 pass 1: the disclosure guard refused the push because `bbbb38e` wrote the Linux machine's host name at
+`0063-PLAN-pin-go-1-27-5-and-floor-1-26-12.md:377`, and `bbbb38e` was not the newest outgoing commit. The owner's
+ruling, quoted: **"Redact and fold into bbbb38e (Recommended)"**. The coordinator rewrote the unpushed history so that
+line reads `<linux-host>`; nothing pushed was rewritten (`origin/main` stays `9f34f17`). The old shas map to the new:
+
+| Old | New | Commit |
+| :--- | :--- | :--- |
+| `bbbb38e` | `ad2ed57` | 0063: the amendment raising the floor |
+| `03bbf60` | `34ffa87` | 0063 Phase 3: Go 1.27.5 required |
+| `0e0aaee` | `54a4490` | 0064 P1 |
+| `8ff47a4` | `16a0fad` | 0064 P2 |
+| `3fed9d4` | `ca8d539` | 0064 P3 |
+
+`dd3b220` (this pair) came before `bbbb38e` and keeps its sha. `git diff --stat <old> <new>` for each pair lists one
+file, `0063-PLAN-pin-go-1-27-5-and-floor-1-26-12.md`, one line changed: the trees are otherwise identical. Pass 1's
+runs (the three-host run, the Linux repeat leg, `make api`) ran on `3fed9d4`, whose tree differs from `ca8d539` only
+in that docs line, so they stand for `ca8d539` under m11's docs-only rule. Every sha this record cites before this entry
+is the old one; read it through the table. No row, test, plant or phase file changes.
+
+### P4, pass 2 (2026-12-22)
+
+Base `ca8d539`, the edits of steps 1 and 2 unstaged in the tree (docs only). Every run below ran on a fresh scratch
+clone of `ca8d539`, never in the tree; the candidate commit adds docs only, so m11's rule carries these runs to it.
+
+**Step 4, X18.** Every plant of P1, P2 and P3, each on its own scratch clone of `ca8d539` made by
+`<go-shared>/scripts/plant.py`, merged into one plants file per host from the phases' own files:
+
+| Host | Plants | Result |
+| :--- | :--- | :--- |
+| the Linux machine, `run-on-host --need linux --no-wsl --with-git` | P1's 2, P2's 30, P3's 70 (with PL-X1b's re-run) | `plants: 102 run, 102 caught, 0 not caught`, exit 0 (1,207 s) |
+| this macOS machine, `run-heavy` | PL-S12; PL39b (`-race -count=50`), PL41, PL66a, PL66b, PL-X5, PL91; PL-L20, PL-L17, PL-S19b, PL-L5b | `plants: 11 run, 11 caught, 0 not caught`, exit 0 |
+| a Windows laptop, `run-on-host --need windows --race --with-git` | PL-X3b; P2's 15 (PL-X4b under `-race`: `WARNING: DATA RACE`); PL-L4, PL-L18 | `plants: 18 run, 18 caught, 0 not caught`, exit 0 |
+
+131 of 131 caught. Before the run each plant's text was checked against `ca8d539` (each `old` must occur once in its
+file); five of P2's did not apply, since P3 had changed the lines they cut. They were re-anchored on `ca8d539`'s text
+with the break their table row states, unchanged: PL84a (the survivors, the status, L22's watch error and the off-call
+reap cut, so the ladder falls through to the reap), PL91 (twice: the Linux machine and this macOS machine; the same
+line, re-aligned by gofmt), PL-L13 (the nil check cut from `Watch`; the watcher's function is now `watchLeader`),
+PL-X4 (`closeJob` cut from `Release`; its `want` is `[X4,L18]`, since L18 retagged that failure line:
+`job_windows_test.go:188: [X4,L18] 50 released trees left 50 job handles open`). P2's phase-host PL-X1b ran once, as
+P3's re-run of the same break (the P3 table's "PL-X1b (re-run)", `want` `[X1]`); its Windows leg ran as P2's.
+
+**Step 5, X20.** `<scratch>/consumers/` holds shallow clones of `ca8d539`, of gobble-cli at `72064a9` and of
+magic-cli-remote at `f3d10ea7` (each at its local checkout's HEAD), and `<scratch>/consumers/go.work` with `go 1.27.5`
+and `use` lines for the three; `go list -m` in gobble-cli's clone resolves `acp-go-sdk2` to the candidate's clone.
+Each run with `GOWORK` set to that file:
+
+| Host | Command | Exit | Last lines |
+| :--- | :--- | :--- | :--- |
+| this macOS machine, `run-heavy` | gobble-cli: `go test -race -count=1 ./acpclient/... ./acpserver/...` | **1** | `ok …/acpclient`, `ok …/acpclient/acptest`; `--- FAIL: TestGobbleACPBinary`; `FAIL …/acpserver 95.941s` |
+| this macOS machine, `run-heavy` | magic-cli-remote: `go test -race -count=1 ./internal/provider/acpagent/... ./internal/wirecap/...` | 0 | `ok …/acpagent/acptest`, `ok …/wirecap` |
+| the Linux machine, `run-on-host --need linux --no-wsl --race` | gobble-cli, as above | **1** | the same one failure; `FAIL …/acpserver 134.944s` |
+| the Linux machine, as above | magic-cli-remote, as above | 0 | every package `ok` |
+
+**Deviation, X20 (found 2026-12-22, open for the owner).** `TestGobbleACPBinary` alone fails, on both hosts, at
+`acpserver/binary_test.go:130`: `go build: chdir <scratch>/consumers/acp-go-sdk2`, then on the next lines
+`<scratch>/consumers/gobble-cli` and `<scratch>/consumers/magic-cli-remote: no such file or directory`. Its
+`buildGobble` takes the module's directory from `go list -m -f '{{.Dir}}'`, which under step 5's `go.work`
+prints the three workspace modules, one per line, and `chdir`s to the joined text (`go list -m` in the clone
+with `GOWORK` set prints the three directories). Every other test in both packages passed. The failure comes from
+X20's workspace meeting an assumption of gobble-cli's test, not from a change of this record, but step 5 makes any
+failure a deviation, so the tag waits and the owner chooses the route. *(Resolved 2026-12-22 by the owner's ruling,
+below, and re-run in "P4, pass 3".)*
+
+**Step 3's gates, on the tree with the edits** (this macOS machine): `make api` (the 42 `proctree` names "added";
+"against v1.38.0: 0 incompatible, 42 compatible"; "reported packages unstable, remote, proctree: 0 incompatible, not
+gated"), `make check-tools` (93 and 65 tests `OK`; `check-ci-filters: 0 problem(s)`), `make check-records`,
+`make markdownlint`: exit 0 each. **The disclosure guard** (`python3 scripts/push_guard.py`, the line
+`refs/heads/main ca8d539… refs/heads/main 9f34f17…`): "6 outgoing commit(s), 9f34f17..ca8d539", "the guard passed",
+exit 0.
+
+**Not done.** Step 3's commit of the candidate (the owner's); the PLAN stays `in-progress`; the release notes'
+heading stays `Unreleased`; the push, CI and the tag wait on X20's deviation and the owner's word.
+
+**Follow-up, not in P4's Files** (unchanged from pass 1, not edited): `tools/platforms.py` (`PKGS`) and
+`tools/README.md` name `./internal/...`, which now holds only `tailbuf`, so the per-platform lint and vet do not
+reach `proctree`; no row and no phase's Files cover them.
+
+### Owner ruling on X20's deviation (2026-12-22)
+
+The owner ruled, quoted: **"Change the check, not gobble (Recommended)"**. Step 5 and rows X20 and S11 are amended in
+place (struck and annotated; the MADR's "Owner ruling on X20's check"): no `go.work`; each scratch consumer clone gets
+`go mod edit -replace github.com/maccavelli/acp-go-sdk2=<candidate's clone>`. Nothing enters any repository tree.
+**Follow-up for gobble-cli, not this record's scope:** `buildGobble` in `acpserver/binary_test.go` assumes a
+single-module `go list -m -f '{{.Dir}}'`; under a workspace it prints one directory per module.
+
+### P4, pass 3 (2026-12-22)
+
+Base `ca8d539`, the docs edits unstaged in the tree. Only step 5 (X20) re-ran; X18's 131 of 131 and step 3's gates
+stand from pass 2 (the tree's source is unchanged; this pass edits this pair only).
+
+**Setup.** In `<scratch>/consumers/`, pass 2's `go.work` was moved out. In each of gobble-cli's and magic-cli-remote's
+clones `go mod edit -replace github.com/maccavelli/acp-go-sdk2=../acp-go-sdk2` wrote one `replace` line into the clone's
+`go.mod`, pointing at the candidate's clone (`ca8d539`); a relative path, so the same clone tree runs on the Linux
+machine. `find` shows no `go.work` in the scratch tree, and every run set `GOWORK=off`. `go list -m -f '{{.Dir}}'` in
+gobble-cli's clone now prints one directory, and `go list -m -f '{{.Replace}}' github.com/maccavelli/acp-go-sdk2` prints
+`../acp-go-sdk2`.
+
+| Host | Command | Exit | Last lines |
+| :--- | :--- | :--- | :--- |
+| this macOS machine, `run-heavy` (queued 874 s behind another run) | gobble-cli: `go test -race -count=1 ./acpclient/... ./acpserver/...` | 0 | `ok …/acpclient`, `ok …/acpclient/acptest`, `ok …/acpserver 103.231s` |
+| this macOS machine, `run-heavy` | magic-cli-remote: `go test -race -count=1 ./internal/provider/acpagent/... ./internal/wirecap/...` | 0 | `ok …/acpagent`, `ok …/acpagent/acptest`, `ok …/wirecap` |
+| the Linux machine, `run-on-host --need linux --no-wsl --race` | gobble-cli, as above | 0 | `ok …/acpclient`, `ok …/acpclient/acptest`, `ok …/acpserver 149.955s` |
+| the Linux machine, as above | magic-cli-remote, as above | 0 | `ok …/acpagent`, `ok …/acpagent/acptest`, `ok …/wirecap` |
+
+`TestGobbleACPBinary` passes on both hosts. The failing input of pass 2 (the `go.work`) is the broken input that showed
+the check could fail: it failed there and passes without it.
+
+**P4's exit criteria.** No blocker; X18 re-run catches every plant (131 of 131, pass 2); X20's runs exit 0 (this pass);
+S11 and S13's gates, step 3's `make api`, `make check-tools`, `make check-records`, `make markdownlint` and the
+disclosure guard exit 0 (pass 2 and this pass's re-run below). All met on `ca8d539`.
+
+**Not done (the owner's).** The candidate docs commit; the push; reading CI; the `v1.39.0` tag with the m11 sha check.
+The PLAN stays `in-progress` and the release notes' heading stays `Unreleased` until then.

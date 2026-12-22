@@ -504,6 +504,8 @@ A later PLAN shows each of the following, every new check first seen to fail on 
 * (The in-process runner was decided on 2026-10-28 by 0042; see "Amended by 0042-MADR-in-process-agent-runner.md, 2026-10-28".)
   **An in-process agent runner** (gobble-cli's `acpclient.Start`) and **an exported process-tree primitive** (its
   `internal/proctree`): 0035 F, "`ServeAgent` and an in-process `agentproc`", not recommended; the tree primitive is not ACP's.
+  *(Amended 2026-12-19: the exported process-tree primitive is superseded by
+  [0064-MADR-export-the-process-tree-and-supervisor.md](0064-MADR-export-the-process-tree-and-supervisor.md); see there.)*
 * **Session-state reducers** beyond tool calls, **routing updates by session**, **chunk coalescing**: 0035 F, each consumer's
   policy.
 * **A URL elicitation trust policy:** `ParseElicitationURL` is the generic part; the policy is magic-cli-remote's 0191's own

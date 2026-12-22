@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- **Added** package `proctree` (`github.com/maccavelli/acp-go-sdk2/proctree`), the process-tree code `agentproc` and
+  `clienthost` shared as `internal/proctree`, exported for a host that supervises tools of its own
+  ([0064-MADR](docs/decisions/0064-MADR-export-the-process-tree-and-supervisor.md)). It has three layers: the tree
+  start (`Prepare` with `WithSession` and `WithBreakaway`, `SetDeathSignal`, and on Unix `StartLocked`); the tree and
+  its ladder (`Watch`, `Attach`, and a `Tree` whose `End(grace)` ends the whole tree at any end, on Unix SIGTERM and
+  SIGCONT to the group, a grace while members remain, SIGKILL and only then the reap, on Windows the job terminated and
+  then the reap, and returns a `Report`; `EndGroup` for a group whose leader is not this process's child); and, on
+  Unix, the supervisor, a process of the host's own binary that ends a tool's tree for it (`IfAsked`, `Config`,
+  `SupervisorCommand`, `HostPipes`, and a line protocol at `ProtocolVersion` 1: `ready`, `started` or `failed`, `warn`,
+  `stuck` and `exit`, read with `LineReader`). The package is **beta**: its API may change in a minor release with a
+  record that lists the change, and a host pins the exact module version. `make api` reports `proctree` beside
+  `unstable` and `remote` and does not gate it; against `v1.38.0` it lists its 42 names, all added.
+- **Changed**, `agentproc` and `clienthost`, which now run on `proctree.Watch`. When an agent or a terminal's command
+  exits, what is left of its process group gets SIGTERM and SIGCONT and then SIGKILL, and the leader is reaped only
+  after the last group signal; before, the leader was reaped first and the group was sent SIGKILL alone. So a leftover
+  that ignores SIGTERM still dies, and a descendant in the group that holds `Cmd.Stderr` is killed before the reap,
+  which no longer ends in `exec.ErrWaitDelay`. A descendant that left the group and holds the writer still does.
+- **Changed**, `agentproc` and `clienthost`: with a process of the tree that survives SIGKILL (one in uninterruptible
+  sleep), `Wait`, `Close` and a terminal's exit no longer wait for it: the reap goes on off the call. `Wait`'s error is
+  then the agent's own status, worded as `os.ProcessState.String` words it (`exit status 3`, `signal: killed`,
+  `signal: <name> (core dumped)`), but it is not an `*exec.ExitError`, which only `Cmd.Wait` makes; with no status
+  known, the error says so. `Wait` returns the same error on every call. A terminal's exit in that case is the
+  command's own status, or unknown, neither `ExitCode` nor `Signal`, when no status was read.
 - The `go` line of both modules moves to `1.27.5`, the `toolchain` lines go, and CI tests one Go, `1.27.5`. The Go
   security release of 2026-12-11 fixes three `net/http` advisories (GO-2026-7049, GO-2026-7051, GO-2026-7052) that
   `govulncheck` reports at go1.26.11, and the process-tree export of the next release needs Go 1.27's standard library

@@ -120,7 +120,8 @@ caller cannot see. Without `Pdeathsig` the thread does not matter.
   It depends on the host's policy for unprivileged user namespaces (on the Linux host, `kernel.unprivileged_userns_clone` is 1 and
   `kernel.apparmor_restrict_unprivileged_userns` 0; other hosts differ). Too much for a helper to impose.
 * **A supervising process,** a watchdog that outlives the client and kills the tree: a library has no binary of its own to run, and
-  re-executing the caller's would require its `main` to cooperate.
+  re-executing the caller's would require its `main` to cooperate. *(Amended 2026-12-19: superseded by
+  [0064-MADR-export-the-process-tree-and-supervisor.md](0064-MADR-export-the-process-tree-and-supervisor.md); see there.)*
 * **`PR_SET_CHILD_SUBREAPER`** makes the client adopt orphaned descendants while it lives; it does nothing once the client is dead.
 * **A cgroup's `cgroup.kill`,** through a systemd scope: needs systemd and a delegated cgroup, which a library cannot assume.
 
