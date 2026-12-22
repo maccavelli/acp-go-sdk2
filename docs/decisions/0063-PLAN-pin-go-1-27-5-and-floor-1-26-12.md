@@ -1,8 +1,14 @@
 ---
-status: complete
-date: 2026-12-11
+status: in-progress
+date: 2026-12-21
 associated-madr: "0063-MADR-pin-go-1-27-5-and-floor-1-26-12.md"
 ---
+
+*(2026-12-19: phases 0 to 2 are complete as of 2026-12-11, CI green on `a439e61`; that status was `complete`. Phases 3 and 4,
+below, carry the MADR's "Amendment 2026-12-19: the floor rises to Go 1.27.5", rows G1 to G21. ~~They are `proposed` until the
+owner approves the amendment and these phases.~~ 2026-12-21: the owner ruled "Yes, run 0063 Phase 3 now (Recommended)" and
+"Accept with Phase 3 (Recommended)"; the amendment is `accepted`, this PLAN is `in-progress` (Phase 3 built, to be committed by
+the owner; Phase 4, CI on the owner's push, remains).)*
 
 # Implement 0063: pin Go 1.27.5 as the toolchain and move the floor to Go 1.26.12
 
@@ -13,6 +19,8 @@ Associated MADR: [0063-MADR-pin-go-1-27-5-and-floor-1-26-12.md](0063-MADR-pin-go
 Move every pin of the toolchain to go1.27.5 and the floor to go1.26.12 (the owner's ruling of 2026-12-11, "raise the
 floor to 1.26.12 anywhere relevant"), so that `govulncheck` passes at both versions in CI. No tag is cut (row S16). The
 model is [0055-PLAN-pin-go-1-27-4-and-floor-1-26-11.md](0055-PLAN-pin-go-1-27-4-and-floor-1-26-11.md).
+*(2026-12-19, proposed: Phases 3 and 4 then move the floor to go1.27.5, equal to the toolchain, with one Go in CI, by the
+MADR's amendment of that date.)*
 
 ## Scope
 
@@ -25,6 +33,8 @@ alone (bootstrap exception). Predecessors: none; this repository's build does no
 | :--- | :--- |
 | 1 | `go.mod`; `cmd/generate/go.mod`; `.github/workflows/ci.yml`; `README.md` (lines 20-21); `cmd/generate/internal/mutate/mutate_test.go`; `docs/README.md` (the "I want to" row and the two rows of this pair); `CHANGELOG.md` (`Unreleased`); new `scripts/check_go_pins.py` and `scripts/test_check_go_pins.py` (S23) |
 | 2 | this PLAN's execution record; the MADR's status |
+| 3 (proposed 2026-12-19) | the files Phase 3 names (the floor to 1.27.5, G1 to G21) |
+| 4 (proposed 2026-12-19) | this PLAN's execution record and status |
 
 **Not changed:** `go.sum`; any `.go` file but the two fixtures; `tools/test_tools.py` (S11); the Makefile (S8, and
 `make check-tools` already compiles and runs every `scripts/*.py` and `scripts/test_*.py`); `tools/gates.py` and
@@ -138,9 +148,91 @@ report: it means a pin was missed or the matrix and a `toolchain` line disagree;
 job. There is no release step (S16): the `Unreleased` bullet rides the next release.
 Exit criterion: no blocker; S18 checked; this PLAN set `complete`.
 
+### Phase 3: the floor to Go 1.27.5 (proposed 2026-12-19; one pass, a fresh worker)
+
+Carries the MADR's amendment of 2026-12-19, rows G1 to G21, on the owner's rulings **"Raise acp-go-sdk2's floor to 1.27"**
+and **"go 1.27.5, matrix drops to one Go (Recommended)"**. It is committed before
+[0064-PLAN-export-the-process-tree-and-supervisor.md](0064-PLAN-export-the-process-tree-and-supervisor.md) P2 starts (G19).
+
+**Preconditions.** The amendment is approved and the owner says `do phase 3`. The tree is clean apart from records; HEAD is
+`9f34f17` or a descendant whose `git diff --stat 9f34f17 HEAD -- go.mod cmd/generate/go.mod .github/workflows/ci.yml Makefile
+scripts/go-precheck.sh scripts/check_go_pins.py scripts/test_check_go_pins.py tools/floor.py README.md
+cmd/generate/internal/mutate/mutate_test.go` is empty; a difference is a deviation.
+
+**Files.** `go.mod`; `cmd/generate/go.mod`; `.github/workflows/ci.yml`; `Makefile`; `scripts/go-precheck.sh`;
+`scripts/check_go_pins.py`; `scripts/test_check_go_pins.py`; `tools/floor.py`; `README.md` (`:20`-`:21`, `:334`-`:335`, `:398`);
+`cmd/generate/internal/mutate/mutate_test.go`; `docs/README.md` (the "I want to" row and this pair's two rows); `CHANGELOG.md`
+(`Unreleased`); `docs/decisions/0033-MADR-traceback-on-windows-floor-ci.md` (one dated note, G5). **Not changed:** `go.sum`;
+`tools/test_tools.py`; the five leak guards (G18); any other `.go` file. *(Amended 2026-12-21, deviation 1, the owner's "Allow
+the 11 test rewrites (Recommended)": the Files list also admits the 11 test-only literal rewrites of golangci-lint
+`modernize`/`embedlit` in `clienthost/files_test.go`, `clienthost/terminals_test.go`, `gates_surface_test.go`, `gates_test.go`
+and `system_prompt_test.go`, listed in the deviation below; "any other `.go` file" excludes them.)*
+
+1. **Re-ground.** Read at HEAD every line the amendment cites (`ci.yml:53`-`:105`, `:133`-`:135`, `:154`-`:155`;
+   `Makefile:54`-`:65`, `:75`, `:129`, `:130`, `:139`, `:154`; `scripts/go-precheck.sh:71`-`:83`, `:134`; `tools/floor.py:55`;
+   `README.md:20`-`:21`, `:334`-`:335`, `:398`; `mutate_test.go:92`, `:287`; `docs/README.md:224`). Run
+   `git grep -n -E '1\.26\.1[12]|go1\.26'` outside `docs/decisions/` and `docs/reports/` into a scratch file, exit status read
+   first, and compare its file-and-line list with the amendment's places; a hit the amendment does not name is a deviation:
+   stop.
+2. **The checker first, and red** (G7). Extend `scripts/check_go_pins.py` with the equal mode and `scripts/test_check_go_pins.py`
+   with its three plants. Before step 3, `python3 -B scripts/check_go_pins.py --floor 1.27.5 --newest 1.27.5` on the unmodified
+   tree exits 1 and names the `go` lines, the `toolchain` lines, the two-version matrix and the `include` entries; its text goes
+   in the execution record. The unit tests' copies are scratch; the tree is never dirtied for a plant. Each new test is seen to
+   fail against a deliberately broken copy of the checker in a scratch directory before it is trusted; the failure text goes in
+   the record.
+3. `go mod edit -go=1.27.5 -toolchain=none` in the root and in `cmd/generate` (G2, G3); `go mod tidy` in each; `go.sum`
+   unchanged.
+4. `ci.yml` (G4, G5, G6): `go: ['1.27.5']`; the floor `include` entry and the `GOEXPERIMENT` env line removed; the Windows
+   entry `- os: windows-2025` with `traceback: crash`; the two pin steps replaced by "the go line is the installed Go"; the
+   comments at `:53`-`:56` and `:133`-`:135`.
+5. `Makefile` (G8), `scripts/go-precheck.sh` (G9), `tools/floor.py` (G10).
+6. `README.md` (G11), the fixtures (G12), `docs/README.md` (G13), `CHANGELOG.md` (G14), 0033's dated note (G5).
+7. Checks, each command's output to a scratch file and its exit status read before any filter:
+   * the grep of step 1 finds exactly G21's allowlist;
+   * `python3 -B scripts/check_go_pins.py --floor 1.27.5 --newest 1.27.5` exit 0 (green after step 2's red);
+     `python3 -B -m unittest discover -s scripts -p 'test_check_go_pins.py'` exit 0, the planted copies' failures in the record;
+   * `go mod tidy -diff` prints nothing in both modules; `git diff --stat -- go.sum` empty;
+   * `go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...` in both modules, exit 0 each (G17);
+   * `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12` exit 0 (G6);
+   * `git tag --points-at HEAD` prints nothing (G15).
+8. Gates, one heavy run per host at a time:
+   * this macOS machine, each through `~/.agents/skills/available-dev-hosts/scripts/run-heavy -- <cmd>`, in order:
+     `make pre-add-check FILES="go.mod cmd/generate/go.mod .github/workflows/ci.yml Makefile scripts/go-precheck.sh
+     scripts/check_go_pins.py scripts/test_check_go_pins.py tools/floor.py README.md
+     cmd/generate/internal/mutate/mutate_test.go"`; then `python3 tools/gates.py floor api tidy nojsonv2 winvet platforms`;
+     then `make test`;
+   * the light gates: `make check-tools`, `make check-records`, `make markdownlint`, `make disclosure-check`, exit 0 each;
+   * the native Linux machine: `~/.agents/skills/available-dev-hosts/scripts/run-on-host --need linux --no-wsl --race -- go
+     test -race -count=1 -shuffle=on ./...`, then the same for `go -C cmd/generate test -race -count=1 -shuffle=on ./...`;
+   * the native Windows laptop: `run-on-host --need windows -- go test -count=1 -shuffle=on ./...`, then the same for
+     `cmd/generate`;
+   * each log names `go1.27.5`; a host not reached is recorded as not run, with the reason, never as a pass.
+   * **Note 2026-12-21 (0064's review, finding B7; the owner's ruling of 2026-12-20, "Full host runs before pushes").** This
+     step's three-host list is the pre-push run, not the phase gate. The phase gate runs on **one** host chosen by
+     `pick-host` (`run-on-host --need any --no-wsl`, a race run `--need linux --no-wsl --race`; a darwin-specific step stays
+     on this macOS machine under `run-heavy`): the pre-add checks, the changed packages' tests and `-race`, the plants.
+     The three-host `go test` runs of the two bullets above ("the native Linux machine", "the native Windows laptop") run
+     once, before the push, by the coordinator. The owner's words: "not every single commit requires that, use that sparingly
+     before pushes". The bullets are annotated, not rewritten.
+9. Stage by path, show `git diff --cached`, and stop. The owner commits. No push is asked for as this phase's exit, and no
+   tag (G15).
+
+Exit criterion: no blocker; every row G1 to G21 checked; the checker's red run and green run seen; every plant of step 2
+caught; the three hosts' runs exit 0.
+
+### Phase 4: CI on the owner's push (proposed 2026-12-19)
+
+Read after the owner pushes, which is the owner's act and word: `python3 tools/watch_ci.py <rev> --settle 900`, or `gh run
+watch` and `gh run view --log`. The three jobs (`validate` on `ubuntu-24.04`, `macos-15`, `windows-2025`, each at `1.27.5`)
+pass; the Linux job's pin step and both `govulncheck` runs print their success lines; the Windows job runs with
+`GOTRACEBACK: crash`. A job at another Go version, or a pin step that fails, is a deviation: stop and report, never edit the
+matrix to match a job. The push may be the one that carries 0064's later commits; this phase is then read on that push.
+Exit criterion: no blocker; this PLAN set `complete`.
+
 ## Verification
 
-* Both `go.mod` files read `toolchain go1.27.5` and `go 1.26.12`; `go.sum` unchanged.
+* Both `go.mod` files read `toolchain go1.27.5` and `go 1.26.12`; `go.sum` unchanged. *(Phases 1-2. After Phase 3: both
+  read `go 1.27.5` with no `toolchain` line.)*
 * `govulncheck` exits 0 in both modules at go1.27.5 and at the floor.
 * `scripts/check_go_pins.py` exits 1 on the unmodified tree and 0 on the built one; its tests fail each plant.
 * `make pre-add-check` (with `-race`), `make check-tools` and the gates above exit 0; the Linux and Windows runs went
@@ -223,3 +315,74 @@ printed "Successfully set up Go version" and `go version` at its matrix value: `
 jobs. The Docs run 48910935255 on the same commit ended `success`. The run was watched with `gh run watch` and read with
 `gh run view --log` (saved in the coordinator's scratch area), not `tools/watch_ci.py`; the evidence is the same run.
 S18 checked; no blocker; no release step (S16). This PLAN is `complete`.
+
+### Phase 3, pass 1, 2026-12-21 (built in the tree, not committed; STOPPED at the pre-add gate, deviation 1)
+
+The owner's word, 2026-12-21: "Yes, run 0063 Phase 3 now (Recommended)". The amendment was read in full: well formed, quotes the
+owner's floor ruling, rows G1 to G21 with none open. Step 8's host list is annotated above (0064's review, B7).
+
+1. **Re-ground.** HEAD `dd3b220`; `git diff --stat 9f34f17 HEAD` over the PLAN's file list is empty. The grep of step 1 found only
+   the amendment's places plus `tools/test_tools.py:270` (`go1.26.10`, a literal input to `floor_env`, G10's "unchanged" file,
+   data and not a pin).
+2. **The checker first, red.** `python3 -B scripts/check_go_pins.py --floor 1.27.5 --newest 1.27.5` on the unmodified tree: exit 1
+   (`go: go.mod has go line '1.26.12', want '1.27.5'`, the same for `cmd/generate/go.mod`, `matrix: ... lists ['1.26.12', '1.27.5'],
+   want ['1.27.5', '1.27.5']`, two `include` entries at `'1.26.12'`, two sweep lines); the `toolchain` lines already equal the
+   old newest, so the old equal mode did not name them. The new `OneVersionTests` (6 tests) failed on the old checker (5 failures,
+   e.g. `AssertionError: Lists differ: ["toolchain: go.mod has toolchain line None, want 'go1.27.5'", ...]`). After the
+   change: 17 tests, exit 0, and the tree's check exit 0. Plants, each a scratch copy of the checker with one condition broken
+   (`plants.py`, scratch): "no toolchain check" is caught by `test_toolchain_line_left_in` and `test_main_exit_codes`;
+   "two-version matrix accepted" by `test_matrix_of_two_versions`; "include ignored" by
+   `test_include_entry_names_a_go_version`. All three CAUGHT.
+3. **Edits.** `go.mod` and `cmd/generate/go.mod`: `go 1.27.5`, no `toolchain` line; `go mod tidy -diff` exit 0 in both; `go.sum`
+   unchanged. `ci.yml`: one-version matrix, no floor `include`, no `GOEXPERIMENT`, the two pin steps replaced by "the go line is
+   the installed Go", `!matrix.floor` conditions removed, comments; `actionlint` exit 0. `Makefile` (LEAKGUARD_ENV gone),
+   `scripts/go-precheck.sh`, `tools/floor.py`, `README.md`, the two fixtures, `docs/README.md:224`, `CHANGELOG.md`, and
+   0033's dated note. The grep after finds only G21's allowlist. `git tag --points-at HEAD` prints nothing. `go build ./...` and
+   `go vet ./...` exit 0 at go1.27.5.
+4. **Gates.** The shared tree also holds 0064 P1's unfinished files, so the gates ran on a scratch clone of `dd3b220` carrying the
+   Phase 3 files alone. Light gates there, exit 0 each: `make check-records`, `markdownlint`, `disclosure-check`, `check-tools`.
+   `make pre-add-check` on one host (the native Linux machine, `run-on-host --host <linux> --no-wsl --race`): **exit non-zero**,
+   golangci-lint `modernize` `embedlit`, 11 issues, in root and `clienthost` test files (below). `tools/gates.py` and
+   `make test` were not run.
+
+**Deviation 1, 2026-12-21 (resolved: the owner ruled "Allow the 11 test rewrites (Recommended)", resolution 1, same day; see
+"Phase 3, pass 2" below).** At `go 1.27.5` golangci-lint v2.15.0 reports `embedlit` (the
+`modernize` analyzer, "embedded field type can be removed from struct literal", a Go 1.27 language feature) at 11 sites, all in `.go`
+test files that Phase 3 does not list: `clienthost/files_test.go:229`, `clienthost/terminals_test.go:374`,
+`gates_surface_test.go:104`, `:355`, `gates_test.go:455`, `:459`, `:464`, `:469`, `:476`, `:538`, `system_prompt_test.go:132`.
+Proof the floor causes it: `golangci-lint run ./clienthost/` on the clone at `dd3b220` exits 0 (0 `embedlit`); with the Phase 3 files
+it exits 1 (2 `embedlit`). The amendment says "no Go test file changes but G12's fixtures" (Files, G18). Resolutions: (1) amend the
+Files and G18 and rewrite the 11 literals to the shorter form, as the linter suggests (`golangci-lint run --fix` or by hand);
+cost: eleven test-only edits, no behaviour change, one more row; (2) disable `embedlit` in `.golangci.yml`; cost: a loosened
+lint, not recommended; (3) leave the floor at 1.26.12; reverses the owner's ruling. If nothing is done the pre-add gate and CI's
+lint step stay red.
+
+### Phase 3, pass 2, 2026-12-21 (built in the tree, not committed)
+
+The owner's rulings, 2026-12-21, recorded before the edits: on deviation 1, **"Allow the 11 test rewrites (Recommended)"**
+(resolution 1: the Files list and G18 admit the 11 test-only rewrites, exactly the linter's suggestion, no behaviour change); on
+acceptance, **"Accept with Phase 3 (Recommended)"** (the MADR amendment `accepted`, this PLAN `in-progress`: Phase 4 remains).
+
+1. **The rewrites.** On the scratch clone, `golangci-lint run --fix --enable-only modernize ./...` (v2.15.0, exit 0) made the
+   linter's own rewrite in the five test files; the files were then copied to the tree (four unmodified there) and the one
+   line `clienthost/terminals_test.go:374` edited by hand, the same text. Each literal drops the embedded field's type name:
+   `&fileClient{Command: testCommand, MkdirAll: true}`, `&hostClient{Command: testCommand}`, and `valueGate{wire: ..., variant:
+   ...}` for the nine `valueGate` literals (the closing brace of `gatedMethod{...}` moves to the end of the literal;
+   `system_prompt_test.go:132` is re-indented by `gofmt`). 11 sites: `clienthost/files_test.go:229`,
+   `clienthost/terminals_test.go:374`, `gates_surface_test.go:104`, `:355`, `gates_test.go:455`, `:459`, `:464`, `:469`, `:476`,
+   `:538`, `system_prompt_test.go:132`. No other line of those files changed. `clienthost/terminals_test.go` also carries 0064
+   P1's import-line change, a separate hunk.
+2. **Gates, on the scratch clone** (the shared tree holds 0064 P1's unfinished files), `go1.27.5`:
+   * `make pre-add-check` over Phase 3's files plus the five test files, `run-on-host --need linux --no-wsl --race`, on the native
+     Linux machine (`<linux-host>`): exit 0; golangci-lint, `-race -shuffle=on` tests (uncached), tidy and `govulncheck` in both modules
+     (pass 1 had failed here with the 11 `embedlit` reports).
+   * `python3 tools/gates.py floor api tidy nojsonv2 winvet platforms`, the same host: all six `ok`, exit 0.
+   * `make test`, the same host: exit 0.
+   * `go build ./...`, `go vet ./...`, `go mod tidy -diff` in the root and `cmd/generate`, on this macOS machine: exit 0 each, no
+     tidy output. `actionlint@v1.7.12`: exit 0.
+   * Light gates `make check-records`, `markdownlint`, `disclosure-check`, `check-tools`: see the handoff (run after this entry).
+3. **Not run, by the owner's ruling of 2026-12-20 ("not every single commit requires that, use that sparingly before
+   pushes"):** the three-host `go test` runs of step 8 (the native Windows laptop and the second Linux run); the coordinator
+   runs them once before the push. Plants of step 2 were caught in pass 1 and are unchanged.
+
+Deviation 1 is resolved; the amendment is `accepted`; no blocker. Phase 4 (CI on the owner's push) remains.

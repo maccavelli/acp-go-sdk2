@@ -124,7 +124,8 @@ once. This record uses the skill's `run-on-host` (row S24).
 ## Decision Drivers
 
 * **The gates must pass.** `govulncheck` is a pre-add check and a CI step at both versions.
-* **0024's policy:** CI runs the floor and the latest stable, each pinned exactly; the floor is the `go` line.
+* **0024's policy:** CI runs the floor and the latest stable, each pinned exactly; the floor is the `go` line. *(Amended
+  2026-12-19, proposed: G4 of the amendment below, one version that is both.)*
 * **One version in every pin,** so CI tests what the machines build with. Every dev host runs go1.27.5 with the exact
   pin `GOTOOLCHAIN=go1.27.5`, so a local build ignores the `toolchain` line; only CI reads the repository's pins.
 * **No compatibility engineering** (the owner's standing ruling).
@@ -148,18 +149,18 @@ This supersedes the versions of [0055-MADR-pin-go-1-27-4-and-floor-1-26-11.md](0
 
 | Row | Input or condition | Status | Outcome and the check that pins it |
 | :--- | :--- | :--- | :--- |
-| S1 | `go.mod:5` toolchain | decided | `toolchain go1.27.5`; `go mod edit -toolchain=go1.27.5`; CI's "newest is the toolchain line" |
-| S2 | `cmd/generate/go.mod:5` toolchain | decided | same; the same CI step |
-| S3 | `go` line of both modules, F1/F2 | decided | owner, 2026-12-11: "raise the floor to 1.26.12 anywhere relevant", option 1: `go 1.26.12` in both modules; `go mod edit -go=1.26.12`; CI's "the floor is the go line"; evidence: go1.26.11 fails `govulncheck` (3 advisories), go1.26.12 passes |
-| S4 | CI matrix newest, `ci.yml:59` | decided | `'1.27.5'`; "the newest is the toolchain line"; six jobs pass on the owner's push |
-| S5 | CI matrix floor, F3 and the two `include` entries | decided | `'1.26.12'` in all three places, the floor job at exactly 1.26.12 (S3); "the floor is the go line"; `scripts/check_go_pins.py` (S23) |
-| S6 | floor jobs (ubuntu, macos, windows) | decided | each installs the floor and `GOTOOLCHAIN: local`; the Windows floor job keeps `traceback: crash`; no per-OS pin exists |
+| S1 | `go.mod:5` toolchain | decided | `toolchain go1.27.5`; `go mod edit -toolchain=go1.27.5`; CI's "newest is the toolchain line" *(amended 2026-12-19, proposed: G3 of the amendment below)* |
+| S2 | `cmd/generate/go.mod:5` toolchain | decided | same; the same CI step *(amended 2026-12-19, proposed: G3 of the amendment below)* |
+| S3 | `go` line of both modules, F1/F2 | decided | owner, 2026-12-11: "raise the floor to 1.26.12 anywhere relevant", option 1: `go 1.26.12` in both modules; `go mod edit -go=1.26.12`; CI's "the floor is the go line"; evidence: go1.26.11 fails `govulncheck` (3 advisories), go1.26.12 passes *(amended 2026-12-19, proposed: G1, G2 of the amendment below)* |
+| S4 | CI matrix newest, `ci.yml:59` | decided | `'1.27.5'`; "the newest is the toolchain line"; six jobs pass on the owner's push *(amended 2026-12-19, proposed: G4, G6 of the amendment below)* |
+| S5 | CI matrix floor, F3 and the two `include` entries | decided | `'1.26.12'` in all three places, the floor job at exactly 1.26.12 (S3); "the floor is the go line"; `scripts/check_go_pins.py` (S23) *(amended 2026-12-19, proposed: G4, G5 of the amendment below)* |
+| S6 | floor jobs (ubuntu, macos, windows) | decided | each installs the floor and `GOTOOLCHAIN: local`; the Windows floor job keeps `traceback: crash`; no per-OS pin exists *(amended 2026-12-19, proposed: G5 of the amendment below)* |
 | S7 | `GOTOOLCHAIN: local`, `setup-go` v7.0.0, `go-version: ${{ matrix.go }}` | decided | unchanged; no `go-version-file` in this repository; `actionlint` exits 0 |
-| S8 | `Makefile:56` leak-guard switch | decided | no change: `go1.26%` matches go1.26.12; `make test` under `GOTOOLCHAIN=go1.26.12` passes the root's leak guard |
-| S9 | `README.md:20`-`:21`, F4/T4 | decided | "It requires Go 1.26.12 or newer, the `go` line of `go.mod`; CI tests Go 1.26.12 and 1.27.5."; the Confirmation's grep finds no `README.md` line |
+| S8 | `Makefile:56` leak-guard switch | decided | no change: `go1.26%` matches go1.26.12; `make test` under `GOTOOLCHAIN=go1.26.12` passes the root's leak guard *(amended 2026-12-19, proposed: G8 of the amendment below)* |
+| S9 | `README.md:20`-`:21`, F4/T4 | decided | "It requires Go 1.26.12 or newer, the `go` line of `go.mod`; CI tests Go 1.26.12 and 1.27.5."; the Confirmation's grep finds no `README.md` line *(amended 2026-12-19, proposed: G11 of the amendment below)* |
 | S10 | `docs/README.md` "I want to" row (T5) | decided | both numbers change: "know why the SDK needs Go 1.26.12 and is built with go1.27.5", linking this MADR; this pair's two index rows are updated; the H1 and H3 rows stay as history; the Confirmation's grep lists the surviving lines |
 | S11 | `tools/test_tools.py`, D1 (`:722`-`:728`, `:735`-`:742`) | decided | unchanged: inputs, not pins (0055's question 2); `make check-tools` exits 0 |
-| S12 | mutate fixtures, F5 | decided | `go 1.26.12` at `:92` and `:287`; `cmd/generate` tests pass |
+| S12 | mutate fixtures, F5 | decided | `go 1.26.12` at `:92` and `:287`; `cmd/generate` tests pass *(amended 2026-12-19, proposed: G12 of the amendment below)* |
 | S13 | `golang.org/x/net`, `golang.org/x/crypto` | out of scope | in neither module's graph (`go list -m all`, `go mod why -m`); `go.sum` unchanged |
 | S14 | `govulncheck` | decided | `go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...` exit 0 in both modules at go1.27.5 and at the floor (here: go1.27.5 and go1.26.12 exit 0; go1.26.11 exit 1 in the root) |
 | S15 | published library, consumers | decided | the `toolchain` line is not inherited (go-tui-lib `0033-MADR-raise-go-line-to-1-27-5.md` E2; go-llmprovider-sdk `0101-MADR-go-1-27-5-for-the-december-2026-standard-library-advisories.md` F7; `tools/consumer_probe.py:44`); only S3's `go` line reaches a consumer, of the next release; gobble-cli and magic-cli-remote are both at `go 1.27.x` |
@@ -170,7 +171,7 @@ This supersedes the versions of [0055-MADR-pin-go-1-27-4-and-floor-1-26-11.md](0
 | S20 | dirty tree | decided | the tree was clean at `f263ee7`; the build stages by path; a file already modified when the build runs is staged by its own hunk alone (`git show :<path>`, `hash-object -w`, `update-index --cacheinfo`) and the staged diff shown |
 | S21 | rollback | decided | before any release: revert the commit; after: the pins only move forward (0055) |
 | S22 | the Confirmation's grep allowlist | decided | the table above (T1-T5 and F1-F5 change; H1-H4, D1 and D2 stay) is complete at `f263ee7` with this pair's index rows; Phase 0 runs the grep and compares its file and line list with the table, and stops on a difference |
-| S23 | the pin checks | decided | owner, 2026-12-11, item 7: "the one-off verification scripts (go-tui-lib, go-selfupdate-lib, acp-go-sdk2) become committed Python scripts under the repository's `scripts/` (or `tools/`, by its convention), with their plants as tests, built in the PLAN's build phase; no bash". `scripts/check_go_pins.py` runs CI's two pin checks and the matrix's agreement with the `go` and `toolchain` lines; `scripts/test_check_go_pins.py` holds the plants; `make check-tools` compiles and runs both (`Makefile:22`-`:26`); red on the unmodified tree, green after the build. Amended 2026-12-11 (the coordinator's mid-build correction, after a sibling repository's checker missed the `go1.27.4` form): a fifth check, `sweep`, fails on any `go 1.X.Y` or `go1.X.Y` token in the two `go.mod` files and `ci.yml` that is neither pin (a module version such as `v1.26.3` is not a token; a token followed by a sentence period or by an archive suffix, as in `go1.27.4.linux-amd64`, still is one) |
+| S23 | the pin checks | decided | owner, 2026-12-11, item 7: "the one-off verification scripts (go-tui-lib, go-selfupdate-lib, acp-go-sdk2) become committed Python scripts under the repository's `scripts/` (or `tools/`, by its convention), with their plants as tests, built in the PLAN's build phase; no bash". `scripts/check_go_pins.py` runs CI's two pin checks and the matrix's agreement with the `go` and `toolchain` lines; `scripts/test_check_go_pins.py` holds the plants; `make check-tools` compiles and runs both (`Makefile:22`-`:26`); red on the unmodified tree, green after the build. Amended 2026-12-11 (the coordinator's mid-build correction, after a sibling repository's checker missed the `go1.27.4` form): a fifth check, `sweep`, fails on any `go 1.X.Y` or `go1.X.Y` token in the two `go.mod` files and `ci.yml` that is neither pin (a module version such as `v1.26.3` is not a token; a token followed by a sentence period or by an archive suffix, as in `go1.27.4.linux-amd64`, still is one) *(amended 2026-12-19, proposed: G7 of the amendment below)* |
 | S24 | Linux and Windows test runs | decided | `run-on-host --need linux` and `--need windows`, one `go test -count=1 -shuffle=on ./...` per module (`go -C cmd/generate` for the second), one run at a time per host; `tools/gates.py linux windows` is not run (it bypasses the queues, see The gate); each log shows `go1.27.5` |
 | S25 | go1.27.4 on this macOS machine | decided | present at `<GOMODCACHE>/golang.org/toolchain@v0.0.1-go1.27.4.darwin-arm64/bin/go`, run with `GOTOOLCHAIN=local`; Phase 0 runs `govulncheck` and the pin checker's red case with it; the empty `golang.org/dl` wrapper is the owner's to remove and is reported, not changed |
 
@@ -255,3 +256,90 @@ tags now: go-llmprovider-sdk, go-tui-lib, acp-go-sdk2 and go-mcp-lib floors ride
 * **The PLAN** is [0063-PLAN-pin-go-1-27-5-and-floor-1-26-12.md](0063-PLAN-pin-go-1-27-5-and-floor-1-26-12.md).
 * **Not verified here:** `govulncheck` at go1.27.4 (runnable by the cached path, row S25; Phase 0 records it); the six
   advisories' text (the coordinator's measurement).
+
+## Amendment 2026-12-19: the floor rises to Go 1.27.5 (accepted 2026-12-21)
+
+**State.** This amendment is `accepted` (2026-12-21; see "Acceptance and deviation 1" below). The record's front matter was
+`accepted` throughout: S1 to S25 above stand as built and released in CI at `a439e61`. The rows G1 to G21 below take effect with
+the amendment and its PLAN phase
+([0063-PLAN-pin-go-1-27-5-and-floor-1-26-12.md](0063-PLAN-pin-go-1-27-5-and-floor-1-26-12.md), "Phase 3"). Where a
+row below changes a row above, the row above is annotated, not rewritten.
+
+**Acceptance and deviation 1 (2026-12-21).** The owner ruled on 2026-12-21: **"Accept with Phase 3 (Recommended)"**, so this
+amendment is accepted when Phase 3 is committed, and the PLAN is `in-progress` (Phase 4, CI on the owner's push, remains). The
+owner also ruled, on Phase 3's deviation 1 (golangci-lint v2.15.0's `modernize` `embedlit` check, enabled by the new floor,
+reports 11 literals in test files the amendment did not list): **"Allow the 11 test rewrites (Recommended)"**. Row G18 is
+amended below, annotated, not rewritten.
+
+**Why, and why here.** The owner ruled on 2026-12-19, in the review of acp-go-sdk2's
+[0064-MADR-export-the-process-tree-and-supervisor.md](0064-MADR-export-the-process-tree-and-supervisor.md), first
+**"Raise acp-go-sdk2's floor to 1.27"**, then **"go 1.27.5, matrix drops to one Go (Recommended)"**, and that the raise is
+carried in this record (the review's X19, option 1: the floor is this record's topic; it set 1.26.12 and owns
+`scripts/check_go_pins.py` and the matrix). The cause is the export 0064 decides: the ladder it ports from gobble-cli calls
+`bytes.CutLast` (gobble-cli `internal/proctree/tree_linux.go:70` at `1a9ae0f`), which go1.26.12 does not have. A scratch build
+of those files at `go 1.26.12` under `GOTOOLCHAIN=go1.26.12` failed on linux with `undefined: bytes.CutLast` and passed under
+go1.27.5 (the coordinator's assessment of 2026-12-19, its `floor/build-*.log`, not committed).
+
+**Facts read for this amendment (2026-12-19, HEAD `9f34f17`, read only).**
+
+* `go mod tidy` drops a `toolchain` line equal to the `go` line. Probe, in a scratch module outside this tree, go1.27.5,
+  `GOTOOLCHAIN=local GOPROXY=off`: a `go.mod` with `go 1.27.5` and `toolchain go1.27.5` comes out of `go mod tidy` (exit 0)
+  with the `toolchain` line removed; one with `go 1.26.12` and `toolchain go1.27.5`, after `go mod edit -go=1.27.5` (exit 0),
+  keeps both lines until `go mod tidy` (exit 0) removes the `toolchain` line. CI runs `go mod tidy -diff` (`ci.yml:154`-`:155`),
+  so a kept `toolchain go1.27.5` would fail that step.
+* `ci.yml:57`-`:69`: matrix `go: ['1.26.12', '1.27.5']`; `include` marks `'1.26.12'` `floor: true` with `experiment:
+  goroutineleakprofile`, and `windows-2025` at `'1.26.12'` with `traceback: crash`. `:75` sets `GOEXPERIMENT` from the matrix,
+  `:77` `GOTRACEBACK`. The steps keyed on `matrix.floor`: `:84` (fetch depth), `:89`-`:95` ("the floor is the go line"),
+  `:99`-`:105` ("the newest is the toolchain line"), `:115`, `:137`, `:148`, `:161`.
+* `Makefile:54`-`:65` set `LEAKGUARD_ENV` on a `go1.26%` toolchain only; it is used at `:75`, `:129`, `:130`, `:139`, `:154`.
+  `scripts/go-precheck.sh:71`-`:83` do the same for its tests (`test_experiment`, used at `:134`). `tools/floor.py:55` runs the
+  root's tests at the `go` line with `GOEXPERIMENT=goroutineleakprofile`, which go1.27 rejects (`Makefile:54`-`:56`).
+* The 1.26 text outside the records: `README.md:20`-`:21` (the floor and the CI versions), `:334`-`:335` ("Under Go 1.26's
+  default build it prints as `[]` …"), `:398` ("That does not hold under Go 1.26, this module's floor, or with
+  `GOEXPERIMENT=nojsonv2`"); `ci.yml:53`-`:56` and `:133`-`:135` (comments); `cmd/generate/go.mod:3`; the fixtures
+  `cmd/generate/internal/mutate/mutate_test.go:92`, `:287`; `docs/README.md:224` (the "I want to" row); the leak guards'
+  messages in `leak_test.go:17`-`:21`, `acptest/leak_test.go:18`-`:21`, `agentproc/leak_test.go:41`-`:44`,
+  `clienthost/main_test.go:40`-`:41`, `remote/leak_test.go:18`-`:21`.
+* Consumers found: gobble-cli and magic-cli-remote, both `go 1.27.5`, both requiring `v1.38.0`, no `replace` (0064's review,
+  re-grounding row 18). Neither is raised. A consumer below 1.27.5 has its `go` line raised by `go get` of the next release.
+* `govulncheck@v1.9.0 ./...` exits 0 in both modules at go1.27.5 (row S14 above, measured 2026-12-11).
+
+### Rows of this amendment
+
+| Row | Input or condition | Status | Outcome and the check that pins it |
+| :--- | :--- | :--- | :--- |
+| G1 | the owner's ruling, 2026-12-19 | decided | **"Raise acp-go-sdk2's floor to 1.27"**, then **"go 1.27.5, matrix drops to one Go (Recommended)"**: the floor is `1.27.5`, equal to the toolchain; carried here, not in 0064 (X19 option 1); annotates S3 and S5 |
+| G2 | `go` line of both modules (S3) | decided | `go 1.27.5` in `go.mod` and `cmd/generate/go.mod`, by `go mod edit -go=1.27.5`; checked by `check_go_pins.py` (G7) and CI's single pin step (G6) |
+| G3 | `toolchain` line of both modules (S1, S2) | decided | removed (`go mod edit -toolchain=none`): it equals the `go` line, which then names go1.27.5 itself, and `go mod tidy` removes it anyway (the probe above); `go mod tidy -diff` prints nothing in both modules |
+| G4 | CI matrix (S4, S5) | decided | `go: ['1.27.5']`: one Go version, three jobs (`ubuntu-24.04`, `macos-15`, `windows-2025`); 0024's floor-and-newest policy is met by one version that is both; annotates the Decision Drivers' "0024's policy". The comments at `:53`-`:56` (the floor and the leak guard) and `:133`-`:135` (Go 1.26's default build) lose their Go 1.26 sentences |
+| G5 | the `include` entries and `GOEXPERIMENT` (S6, S8) | decided | the floor entry (`floor: true`, `experiment: goroutineleakprofile`) goes: on go1.27 the `goroutineleak` profile is on by default and the experiment is refused, so every job's leak guards run without it; `GOEXPERIMENT: ${{ matrix.experiment }}` (`:75`) goes. The Windows entry keeps `traceback: crash`, keyed by `os: windows-2025` alone, so the one Windows job prints every goroutine's stack on a crash: [0033-MADR-traceback-on-windows-floor-ci.md](0033-MADR-traceback-on-windows-floor-ci.md)'s job is gone, its crash cause was never attributed (0032's report leaves it open), and keeping the setting costs nothing; 0033 gains a dated note saying so. The `floor` key disappears, so every `!matrix.floor` condition is true on every job and the API, `nojsonv2`, vet/lint and documentation steps run on the one Linux job as before; `fetch-depth` (`:84`) stays `0` there |
+| G6 | CI's pin steps (`:89`-`:105`) | decided | the two steps become one, Linux only, "the go line is the installed Go": `go version` names `go${{ matrix.go }}`; both modules' `go list -m -f '{{.GoVersion}}'` equal `${{ matrix.go }}`; neither `go.mod` has a `toolchain` line. `actionlint` exits 0 |
+| G7 | `scripts/check_go_pins.py` (S23) | decided | same arguments, `--floor 1.27.5 --newest 1.27.5`. When the two are equal it requires: both `go` lines equal the version; no `toolchain` line in either module; the matrix line lists exactly `['1.27.5']`; no `include` entry names a go version; the sweep as before. When they differ it checks as today. Its docstring says both modes. `scripts/test_check_go_pins.py` keeps its two-version plants and gains the equal mode's: a `toolchain go1.27.5` line left in; a matrix of two versions; an `include` entry naming a go version; each fails for its own message, the tree passes. Red first on the unmodified tree, green after. `make check-tools` runs it |
+| G8 | `Makefile:54`-`:65` and its uses (S8) | decided | the `LEAKGUARD_ENV` block goes, with `$(LEAKGUARD_ENV)` at `:75`, `:129`, `:130`, `:139`, `:154`: no toolchain that can build the module (go1.27.5 or newer under `GOTOOLCHAIN=local`) matches `go1.26%`. `make test` passes |
+| G9 | `scripts/go-precheck.sh:71`-`:83` | decided | the `go1.26*` case (`:76`-`:83`) and its comment (`:71`-`:74`) go; `test_experiment` keeps the caller's `GOEXPERIMENT` (`:75`). `make pre-add-check` passes |
+| G10 | `tools/floor.py` (the floor gate) | decided | the root's test run (`:55`) loses `GOEXPERIMENT=goroutineleakprofile`, and the docstring its sentence about 1.26; the gate then runs at go1.27.5, which is the toolchain, so it repeats the main test runs; it is kept, since a later floor below the toolchain makes it meaningful again. `tools/test_tools.py` is unchanged (its floor cases test `floor_env` and `go_line` with literal inputs). `python3 tools/gates.py floor` exits 0 |
+| G11 | `README.md` | decided | `:20`-`:21`: "It requires Go 1.27.5 or newer, the `go` line of `go.mod`; CI tests Go 1.27.5."; `:334`-`:335`: the sentence on Go 1.26's default build goes; `:398`: "That does not hold with `GOEXPERIMENT=nojsonv2`." The Confirmation's grep finds no `README.md` line |
+| G12 | `cmd/generate/internal/mutate/mutate_test.go:92`, `:287` (S12) | decided | `go 1.27.5` in both fixtures; `cmd/generate` tests pass |
+| G13 | `docs/README.md:224`, the "I want to" row (S10) | decided | "know why the SDK needs Go 1.27.5 and is built with go1.27.5", linking this MADR; this pair's index rows name the amendment |
+| G14 | `CHANGELOG.md` (S17) | decided | one bullet under `## Unreleased`: the `go` line of both modules moves to `1.27.5`, the `toolchain` lines go, CI tests one Go, and why (0064's export needs Go 1.27's standard library); "A consumer needs Go 1.27.5 or newer" |
+| G15 | release (S16) | decided | no tag of its own: the bullet rides `v1.39.0`, the owner's tag of 0064; 0064's release notes say it |
+| G16 | consumers (S15) | decided | gobble-cli and magic-cli-remote are at `go 1.27.5` and are not raised; 0064's consumer run (its row X20) builds both against the candidate |
+| G17 | `govulncheck` (S14) | decided | `govulncheck@v1.9.0 ./...` exits 0 in both modules at go1.27.5; one version, two runs (the floor run of S14 is the same run) |
+| G18 | the leak guards' messages (the five files above) | decided | unchanged: each still fails a run with no `goroutineleak` profile, which no supported toolchain gives, and its sentence about Go 1.26 stays true; ~~no Go test file changes but G12's fixtures~~ *(amended 2026-12-21, deviation 1, the owner's "Allow the 11 test rewrites (Recommended)": the Go test files change by G12's fixtures and by 11 literal rewrites exactly as golangci-lint `modernize`/`embedlit` suggests, which the new floor enables, no behaviour change: `clienthost/files_test.go:229`, `clienthost/terminals_test.go:374`, `gates_surface_test.go:104` and `:355`, `gates_test.go:455`, `:459`, `:464`, `:469`, `:476`, `:538`, `system_prompt_test.go:132`; test: `make pre-add-check` and the tests of those packages exit 0)*. G21's pattern does not match them |
+| G19 | order against 0064 | decided | Phase 3 is committed before 0064's P2 starts (P2 ports `bytes.CutLast`); 0064's PLAN P0 and P2 check it (`go list -m -f '{{.GoVersion}}'` prints `1.27.5`) |
+| G20 | hosts | decided | as S24, with the Linux runs on the native Linux machine (`run-on-host --need linux --no-wsl`), never a WSL distro, and the Windows runs on the native Windows laptop (`--need windows`); every heavy run on this macOS machine through `run-heavy` |
+| G21 | the Confirmation's grep | decided | after Phase 3, `git grep -n -E '1\.26\.1[12]\|go1\.26'` outside `docs/decisions/` and `docs/reports/` finds only history and test data: `CHANGELOG.md`'s released entries and its 0063 bullet; `docs/README.md` index rows of 0054, 0055, 0063; `tools/test_tools.py` (D1); `scripts/test_check_go_pins.py`'s two-version plants (D2); none in `go.mod`, `cmd/generate/go.mod`, `ci.yml`, `Makefile`, `scripts/go-precheck.sh`, `tools/floor.py`, `README.md` or `mutate_test.go`. Phase 3 step 1 lists the hits before the edit and stops on one not in this record |
+
+No row of this amendment is open. The rows annotated above (S1 to S6, S8, S9, S12 and S23) are superseded in their versions
+by G1 to G12 once Phase 3 is built; their history stays as written.
+
+### Consequences of the amendment
+
+* Good, because the export 0064 decides ports gobble-cli's ladder unchanged, and CI tests what every host builds with.
+* Good, because three dead switches for Go 1.26 (the Makefile's, `go-precheck.sh`'s, and the floor gate's experiment) go.
+* Bad, because a consumer below Go 1.27.5 cannot take `v1.39.0` without raising its own `go` line; the two known consumers
+  are at 1.27.5.
+* Bad, because CI no longer tests an older Go than the toolchain; the next floor below the toolchain restores the two-version
+  matrix by a record like this one.
+* Neutral, because the next Go security release that moves the toolchain moves the floor with it, unless a later record
+  separates them again.
