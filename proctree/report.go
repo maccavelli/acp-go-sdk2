@@ -20,10 +20,14 @@ import (
 // Unsignalled are the members of another user a group signal could not reach
 // (0087 R41, R83). NoHandle are the members of this process's user that the
 // Linux fallback could not signal, since no pidfd could be opened for them;
-// none is signalled by its process ID (0064-MADR X9). ListErr is why the
-// group could not be listed (0087 R82). Survivors are the processes still
-// there WaitDelay after SIGKILL, or on Windows after the job was terminated
-// (0087 R84, R92).
+// none is signalled by its process ID (0064-MADR X9); on Windows, the
+// members of the job End could not open, access denied, so it neither
+// waited on them nor ended them by their IDs (L40). ListErr is why the group
+// could not be listed (0087 R82), or a member of it read (L39), or on
+// Windows why the job could not be frozen or listed, or a member of it
+// opened or checked (L40); the ladder then fails safe. Survivors are the
+// processes still there WaitDelay after SIGKILL, or on Windows after the job
+// was terminated (0087 R84, R92; L38).
 type Report struct {
 	Err         error
 	Status      *WaitStatus

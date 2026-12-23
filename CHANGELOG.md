@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- **Fixed**, `proctree` on Linux: a process whose main thread has exited while its other threads run (its
+  `/proc/<pid>/stat` state `Z`, `num_threads` above 1) is live, not ended. `End`'s ladder, `EndGroup` and the
+  supervisor's reaping of adopted children now count a process as ended only when its stat reads `Z` or `X` with
+  `num_threads` 1 or less, both from one read, so such a process gets the whole grace and SIGKILL, where before it was
+  read as gone and left running with the descriptors it held. A process whose stat or status cannot be read for a
+  reason other than its end (`EACCES` under `hidepid=1`, a field that does not parse) now counts as live and is named
+  in `Report.ListErr`, where before it was dropped; on a host where such reads fail, every stop waits the whole grace
+  and `WaitDelay` ([0064-MADR](docs/decisions/0064-MADR-export-the-process-tree-and-supervisor.md), L37, L39).
+- **Fixed**, `proctree` on Windows: `End` waits for every process of the job, not only the leader. It freezes the job
+  so that nothing starts in it, lists its members, holds a handle on each, terminates the job and waits, up to
+  `WaitDelay`, for every one; what remains is named in `Report.Survivors` and waited for off the call. A failed freeze
+  or listing goes in `Report.ListErr` and `End` then waits the whole `WaitDelay`; a member it may not open goes in
+  `Report.NoHandle`. An `Attach` tree's `End` now waits for its members too, and still never reaps the leader; after
+  `Release`, `End` waits for the leader alone (0064-MADR L38, L40, L41). No exported name changes: `make api` against
+  `v1.39.0` reports 0 incompatible, 0 compatible.
+
+## v1.39.0 — 2026-12-22
+
+Release notes: [0065-REPORT-release-notes-v1-39-0.md](docs/reports/0065-REPORT-release-notes-v1-39-0.md).
+
 - **Added** package `proctree` (`github.com/maccavelli/acp-go-sdk2/proctree`), the process-tree code `agentproc` and
   `clienthost` shared as `internal/proctree`, exported for a host that supervises tools of its own
   ([0064-MADR](docs/decisions/0064-MADR-export-the-process-tree-and-supervisor.md)). It has three layers: the tree

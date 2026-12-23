@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -58,14 +59,16 @@ func SetDeathSignal(*exec.Cmd) {}
 // mattering (the amendment above, question 13).
 var AttachDelay atomic.Int64
 
-// openProcess is the only way this package could open a process by its ID,
-// which a reused ID makes unsafe: Watch and Attach never call it, and use
-// the handle os.Process.WithHandle gives (0064-MADR L6). A test replaces it
-// with one that fails.
+// openProcess is how Watch or Attach would open the leader by its ID, which
+// a reused ID makes unsafe: they never call it, and use the handle
+// os.Process.WithHandle gives (0064-MADR L6). A test replaces it with one
+// that fails. End opens the job's members by their IDs only through
+// jobSys.open, and keeps a handle only while IsProcessInJob says it is the
+// job's (L38).
 var openProcess = windows.OpenProcess
 
 // terminateJob ends every process in a job; a test replaces it with one that
-// leaves the leader running (0087 R92).
+// leaves the leader, or a member, running (0087 R92; 0064-MADR L38).
 var terminateJob = windows.TerminateJobObject
 
 // Tree is the job object the process and the processes it starts run in. The
@@ -79,9 +82,16 @@ type Tree struct {
 	reapedc chan struct{} // closed once the leader has been reaped; nil after Attach
 	status  *WaitStatus   // the leader's exit code, set before exit is closed
 
-	// mu orders Kill, End's terminate and Release, so that Release closes the
-	// job's handle only after an End or Kill in flight has used it, and
-	// nothing uses it after (0064-MADR X4, X4b).
+	// leader is, after Attach, the SYNCHRONIZE handle on the leader that
+	// assign duplicates, which End waits on and closes (0064-MADR L41); 0
+	// after Watch, whose watcher holds its own.
+	leader windows.Handle
+	// limits are the job's limit flags, which End's freeze keeps (L38).
+	limits uint32
+
+	// mu orders Kill, End's freeze, listing and terminate, and Release, so
+	// that Release closes the job's handle only after an End or Kill in
+	// flight has used it, and nothing uses it after (0064-MADR X4, X4b).
 	mu       sync.Mutex
 	job      windows.Handle
 	released bool
@@ -102,28 +112,38 @@ func closeJob(job windows.Handle) error {
 	return windows.CloseHandle(job)
 }
 
-// newJob creates a job object that ends its processes when its last handle
-// closes (0087 R4), allowing breakaway only under WithBreakaway (R5,
-// 0064-MADR S2).
+// jobLimits are the limit flags of a job: it ends its processes when its last
+// handle closes (0087 R4), and allows breakaway only under WithBreakaway
+// (R5, 0064-MADR S2).
+func jobLimits(s settings) uint32 {
+	limits := uint32(windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)
+	if s.breakaway {
+		limits |= windows.JOB_OBJECT_LIMIT_BREAKAWAY_OK
+	}
+	return limits
+}
+
+// setJobLimits sets a job's extended limits. The structure is on the heap,
+// and kept alive across the call: SetInformationJobObject takes its address
+// as a uintptr.
+func setJobLimits(job windows.Handle, info *windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION) error {
+	_, err := windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation,
+		uintptr(unsafe.Pointer(info)), uint32(unsafe.Sizeof(*info))) //nolint:gosec // G103: the structure Windows reads, as x/sys lays it out.
+	runtime.KeepAlive(info)
+	return err
+}
+
+// newJob creates a job object with jobLimits' flags.
 func newJob(s settings) (windows.Handle, error) {
 	job, err := windows.CreateJobObject(nil, nil)
 	if err != nil {
 		return 0, fmt.Errorf("proctree: creating the process's job object: %w", err)
 	}
 	jobHandles.Add(1)
-	limits := uint32(windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)
-	if s.breakaway {
-		limits |= windows.JOB_OBJECT_LIMIT_BREAKAWAY_OK
-	}
-	// On the heap, and kept alive across the call: SetInformationJobObject
-	// takes the structure's address as a uintptr.
 	info := &windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{
-		BasicLimitInformation: windows.JOBOBJECT_BASIC_LIMIT_INFORMATION{LimitFlags: limits},
+		BasicLimitInformation: windows.JOBOBJECT_BASIC_LIMIT_INFORMATION{LimitFlags: jobLimits(s)},
 	}
-	_, err = windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation,
-		uintptr(unsafe.Pointer(info)), uint32(unsafe.Sizeof(*info))) //nolint:gosec // G103: the structure Windows reads, as x/sys lays it out.
-	runtime.KeepAlive(info)
-	if err != nil {
+	if err := setJobLimits(job, info); err != nil {
 		return 0, errors.Join(fmt.Errorf("proctree: limiting the process's job object: %w", err), closeJob(job))
 	}
 	return job, nil
@@ -133,7 +153,7 @@ func newJob(s settings) (windows.Handle, error) {
 // which meets no reused process ID, and then resumes it, which Prepare
 // started suspended, so that a process it starts is in the job however late
 // the assignment (0087 R5). With wait it also duplicates that handle with
-// SYNCHRONIZE, for the wait on the leader (0064-MADR L6).
+// SYNCHRONIZE, for the wait on the leader (0064-MADR L6, L41).
 func assign(p *os.Process, s settings, wait bool) (job, wh windows.Handle, err error) {
 	job, err = newJob(s)
 	if err != nil {
@@ -215,8 +235,10 @@ func Watch(cmd *exec.Cmd, opts ...Option) (*Tree, error) {
 	if cmd == nil || cmd.Process == nil {
 		return nil, errors.New("proctree: Watch: the command has not been started")
 	}
-	t := &Tree{proc: cmd.Process, pid: cmd.Process.Pid, cmd: cmd, exit: make(chan struct{}), reapedc: make(chan struct{})}
-	job, wh, err := assign(cmd.Process, apply(opts), true)
+	s := apply(opts)
+	t := &Tree{proc: cmd.Process, pid: cmd.Process.Pid, cmd: cmd, exit: make(chan struct{}), reapedc: make(chan struct{}),
+		limits: jobLimits(s)}
+	job, wh, err := assign(cmd.Process, s, true)
 	if err != nil {
 		return nil, err
 	}
@@ -236,18 +258,21 @@ func Watch(cmd *exec.Cmd, opts ...Option) (*Tree, error) {
 }
 
 // Attach is the tree of a process started after Prepare, whose caller waits
-// for it: a job as assign makes it. Its End terminates the job and never
-// waits or reaps; its Exit and Reaped are nil (0064-MADR S20). Attach
-// refuses a nil process.
+// for it: a job as assign makes it, and a SYNCHRONIZE handle on the leader,
+// duplicated from the one os.Process holds, which the tree keeps until End
+// has waited on it. Its End waits, bounded, on the job's members, and never
+// reaps; its Exit and Reaped are nil (0064-MADR S20, L41). Attach refuses a
+// nil process.
 func Attach(p *os.Process, opts ...Option) (*Tree, error) {
 	if p == nil {
 		return nil, errors.New("proctree: Attach: no process")
 	}
-	job, _, err := assign(p, apply(opts), false)
+	s := apply(opts)
+	job, wh, err := assign(p, s, true)
 	if err != nil {
 		return nil, err
 	}
-	return &Tree{proc: p, pid: p.Pid, job: job}, nil
+	return &Tree{proc: p, pid: p.Pid, job: job, leader: wh, limits: jobLimits(s)}, nil
 }
 
 // Exit is closed once the leader has exited, before it is reaped; nil for a
@@ -279,49 +304,254 @@ func (t *Tree) Kill() error {
 	return nil
 }
 
-// End terminates the job, which ends what the leader left running too, and
-// then waits for the leader and reaps it (0087 R4: the job is Windows's
-// ladder, with no grace). The wait is bounded by WaitDelay on the clock
-// SetClock sets: a leader still running then is named in Survivors, End
-// returns, and the wait and the reap go on off the call, Reaped closing once
-// they are done (0087 R92). Report.Status is the leader's exit code whenever
-// it has exited (R91). After Release, End terminates nothing, and still waits
-// for and reaps the leader. A second End returns the first's report. On a
-// tree Attach made, End terminates the job and waits for nothing.
+// End ends the tree (0087 R4: the job is Windows's ladder, with no grace;
+// 0064-MADR L38): the job is frozen, so that no process starts in it; its
+// members are listed, and a handle opened on each that is still the job's;
+// the job is terminated; then End waits, on the clock SetClock sets, up to
+// WaitDelay, for every member and the leader to have exited. What remains is
+// named in Survivors, End returns, and the wait goes on off the call, where a
+// Watch tree's leader is then reaped, Reaped closing after it (R92'). A
+// freeze or a listing that fails is reported in ListErr, the job is still
+// terminated, and End waits the whole WaitDelay; a member whose opening is
+// denied is named in NoHandle and never waited on (L40). Report.Status is
+// the leader's exit code whenever it has exited (R91). An Attach tree's
+// leader is waited on and never reaped (S20, L41). After Release, End
+// freezes, lists and terminates nothing, and waits on the leader alone, up
+// to WaitDelay, a Watch tree's then reaped (X4b, L41). A second End returns
+// the first's report.
 func (t *Tree) End(time.Duration) Report {
-	t.endOnce.Do(func() {
-		t.mu.Lock()
-		if !t.released {
-			emit(Event{Op: "job", Pid: t.pid})
-			if err := terminateJob(t.job, 1); err != nil { // R4: the job's processes, not the leader alone
-				_ = t.proc.Kill() //nolint:errcheck // the fallback; a process already gone is the goal
-			}
-		}
-		t.mu.Unlock()
-		if t.cmd == nil { // S20: an Attach tree's End terminates only
-			return
-		}
-		timer := NewTimer(WaitDelay)
-		defer timer.Stop()
-		select {
-		case <-t.exit:
-		case <-timer.C():
-			t.report.Survivors = []int{t.pid} // R92: the leader outlived the job's end
-			go t.reapWhenGone()
-			return
-		}
-		t.report.Err = t.reap()
-		t.report.Status = t.exitStatus()
-		close(t.reapedc)
-	})
+	t.endOnce.Do(func() { t.report = t.runEnd() })
 	return t.report
 }
 
-// reapWhenGone reaps the leader off the call once it has exited (0087 R92).
-func (t *Tree) reapWhenGone() {
-	<-t.exit
-	_ = t.reap()     //nolint:errcheck // the call has returned; its report named the survivor
-	close(t.reapedc) // X8: Reaped closes after the off-call reap too
+// runEnd is End's one run.
+func (t *Tree) runEnd() Report {
+	var r Report
+	var hs []held
+	failSafe := false
+	t.mu.Lock()
+	if !t.released { // L41: after Release there is no job to freeze, list or terminate
+		hs, failSafe = t.snapshot(&r)
+		if jobSys.snapped != nil {
+			jobSys.snapped(heldPids(hs))
+		}
+		emit(Event{Op: "job", Pid: t.pid})
+		if err := terminateJob(t.job, 1); err != nil { // R4: the job's processes, not the leader alone
+			_ = t.proc.Kill() //nolint:errcheck // the fallback; a process already gone is the goal
+		}
+	}
+	t.mu.Unlock()
+	members, leader := waitAll(handles(hs)), t.leaderGone()
+	timer := NewTimer(WaitDelay)
+	defer timer.Stop()
+	for m, l, due := members, leader, false; !due && (failSafe || m != nil || l != nil); { // L40: a failed listing waits it all
+		select {
+		case <-m:
+			m = nil
+		case <-l:
+			l = nil
+		case <-timer.C():
+			due = true
+		}
+	}
+	if !t.leaderLeft(leader, hs) {
+		r.Survivors = addPid(r.Survivors, t.pid) // R92': the leader outlived the job's end
+	}
+	for _, x := range hs {
+		if !jobSys.signalled(x.h) {
+			r.Survivors = addPid(r.Survivors, x.pid) // L38
+		}
+	}
+	if len(r.Survivors) == 0 {
+		<-members // every handle is signalled: its wait is returning
+		<-leader
+		t.finish(hs, &r)
+		return r
+	}
+	if t.cmd != nil {
+		r.Status = t.exitStatus() // R91: known though the wait goes on off the call
+	}
+	go func() {
+		<-members
+		<-leader
+		t.finish(hs, nil)
+	}()
+	return r
+}
+
+// held is a member of the job and the handle End waits on.
+type held struct {
+	pid int
+	h   windows.Handle
+}
+
+func handles(hs []held) []windows.Handle {
+	out := make([]windows.Handle, len(hs))
+	for i, x := range hs {
+		out[i] = x.h
+	}
+	return out
+}
+
+// addPid adds p to ps once.
+func addPid(ps []int, p int) []int {
+	if slices.Contains(ps, p) {
+		return ps
+	}
+	return append(ps, p)
+}
+
+func heldPids(hs []held) []int {
+	out := make([]int, len(hs))
+	for i, x := range hs {
+		out[i] = x.pid
+	}
+	return out
+}
+
+// snapshot freezes the job, so that a start in it fails with
+// ERROR_NOT_ENOUGH_QUOTA, lists its members, and opens each that is still
+// the job's (0064-MADR L38); the caller holds mu. A freeze, a listing or a
+// membership check that fails is reported, naming the member, and makes the
+// wait fail safe; a member whose opening is denied is named in NoHandle; one
+// that has exited since the listing is dropped (L40).
+func (t *Tree) snapshot(r *Report) (hs []held, failSafe bool) {
+	frozen := &windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{
+		BasicLimitInformation: windows.JOBOBJECT_BASIC_LIMIT_INFORMATION{
+			LimitFlags:         t.limits | windows.JOB_OBJECT_LIMIT_ACTIVE_PROCESS,
+			ActiveProcessLimit: 1,
+		},
+	}
+	if err := jobSys.setLimits(t.job, frozen); err != nil {
+		r.ListErr = fmt.Errorf("proctree: freezing the job: %w", err)
+		failSafe = true
+	}
+	pids, err := listJob(t.job)
+	if err != nil {
+		r.ListErr = errors.Join(r.ListErr, fmt.Errorf("proctree: listing the job: %w", err))
+		failSafe = true
+	}
+	for _, pid := range pids {
+		h, err := jobSys.open(pid)
+		switch {
+		case errors.Is(err, windows.ERROR_ACCESS_DENIED):
+			r.NoHandle = addPid(r.NoHandle, pid) // L40: named, never waited on or ended by its ID
+			continue
+		case errors.Is(err, windows.ERROR_INVALID_PARAMETER):
+			continue // no such process: it has exited since the listing
+		case err != nil:
+			r.ListErr = errors.Join(r.ListErr, fmt.Errorf("proctree: opening pid %d of the job: %w", pid, err))
+			failSafe = true
+			continue
+		}
+		in, err := jobSys.inJob(h, t.job)
+		if err != nil || !in {
+			jobSys.closeHandle(h) // not held: a pid reused since the listing, or one not checked
+			if err != nil {
+				r.ListErr = errors.Join(r.ListErr, fmt.Errorf("proctree: checking pid %d is the job's: %w", pid, err))
+				failSafe = true
+			}
+			continue
+		}
+		hs = append(hs, held{pid: pid, h: h})
+	}
+	return hs, failSafe
+}
+
+// listJob lists the job's process IDs. A list that does not fit is queried
+// again in a buffer grown to the count the query reports, until it fits
+// (0064-MADR L40).
+func listJob(job windows.Handle) ([]int, error) {
+	const word = unsafe.Sizeof(uintptr(0))
+	const head = 8 / word // NumberOfAssignedProcesses and NumberOfProcessIdsInList, two DWORDs
+	for n := maxWait; ; {
+		buf := make([]uintptr, head+uintptr(n))
+		err := jobSys.query(job, unsafe.Pointer(&buf[0]), uint32(uintptr(len(buf))*word)) //nolint:gosec // G115: a small size
+		counts := (*[2]uint32)(unsafe.Pointer(&buf[0]))                                   //nolint:gosec // G103: the list's header, as Windows lays it out
+		assigned, listed := int(counts[0]), min(int(counts[1]), n)
+		if errors.Is(err, windows.ERROR_MORE_DATA) {
+			n = max(assigned, 2*n)
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		pids := make([]int, listed)
+		for i := range listed {
+			pids[i] = int(buf[head+uintptr(i)])
+		}
+		return pids, nil
+	}
+}
+
+// maxWait is the most handles one WaitForMultipleObjects takes
+// (MAXIMUM_WAIT_OBJECTS).
+const maxWait = 64
+
+// waitAll is closed once every handle is signalled: one wait per batch of
+// maxWait, each in a goroutine of its own (0064-MADR L38).
+func waitAll(hs []windows.Handle) <-chan struct{} {
+	done := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := 0; i < len(hs); i += maxWait {
+		batch := hs[i:min(i+maxWait, len(hs))]
+		wg.Go(func() { jobSys.wait(batch) })
+	}
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+	return done
+}
+
+// leaderGone is closed once the leader has exited: a Watch tree's Exit, an
+// Attach tree's wait on the handle Attach keeps (0064-MADR L41).
+func (t *Tree) leaderGone() <-chan struct{} {
+	if t.exit != nil {
+		return t.exit
+	}
+	return waitAll([]windows.Handle{t.leader})
+}
+
+// leaderLeft reports whether the leader has exited: its wait has returned,
+// or its handle is signalled, the one Attach keeps for an Attach tree, its
+// member handle for a Watch tree, whose watcher may not have closed Exit
+// yet.
+func (t *Tree) leaderLeft(leader <-chan struct{}, hs []held) bool {
+	select {
+	case <-leader:
+		return true
+	default:
+	}
+	if t.exit == nil {
+		return jobSys.signalled(t.leader)
+	}
+	for _, x := range hs {
+		if x.pid == t.pid {
+			return jobSys.signalled(x.h)
+		}
+	}
+	return false
+}
+
+// finish closes what End held once the members and the leader are gone: the
+// members' handles; then a Watch tree's leader is reaped, Reaped closing
+// after it, and an Attach tree's handle on its leader closed. r, when given,
+// takes the reap's error and the leader's status.
+func (t *Tree) finish(hs []held, r *Report) {
+	for _, x := range hs {
+		jobSys.closeHandle(x.h)
+	}
+	if t.cmd == nil { // S20, L41: the caller reaps an Attach tree's leader
+		jobSys.closeHandle(t.leader)
+		return
+	}
+	err := t.reap()
+	if r != nil {
+		r.Err = err
+		r.Status = t.exitStatus()
+	}
+	close(t.reapedc) // X8: Reaped closes after an off-call reap too
 }
 
 // reap waits for the leader, which has exited.
@@ -350,9 +580,10 @@ func (t *Tree) exitStatus() *WaitStatus {
 
 // Release closes the job's handle, once, under the tree's lock, so that it
 // waits for an End or a Kill in flight. After it Terminate, Kill and a second
-// Release do nothing, and a later End terminates nothing but still waits for
-// and reaps the leader (0064-MADR X4, X4b). With the handle closed the job,
-// which kills on close, ends what is left in it.
+// Release do nothing, and a later End freezes, lists and terminates nothing
+// but still waits for the leader, and reaps a Watch tree's (0064-MADR X4,
+// X4b, L41). With the handle closed the job, which kills on close, ends what
+// is left in it. An Attach tree's handle on its leader stays open for End.
 func (t *Tree) Release() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -361,4 +592,51 @@ func (t *Tree) Release() {
 	}
 	t.released = true
 	_ = closeJob(t.job) //nolint:errcheck // nothing is left to do with it
+}
+
+// procIsProcessInJob is kernel32's IsProcessInJob, which x/sys does not wrap.
+var procIsProcessInJob = windows.NewLazySystemDLL("kernel32.dll").NewProc("IsProcessInJob")
+
+// jobCalls are the calls End makes on a job and its members, a seam this
+// package's tests replace (0064-MADR L38, L40, L41).
+type jobCalls struct {
+	setLimits   func(job windows.Handle, info *windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION) error
+	query       func(job windows.Handle, info unsafe.Pointer, size uint32) error // JobObjectBasicProcessIdList
+	open        func(pid int) (windows.Handle, error)
+	inJob       func(h, job windows.Handle) (bool, error)
+	wait        func(hs []windows.Handle) // returns once every handle is signalled
+	signalled   func(h windows.Handle) bool
+	closeHandle func(h windows.Handle)
+	snapped     func(held []int) // between the snapshot and the terminate; nil but in a test
+}
+
+var jobSys = jobCalls{
+	setLimits: setJobLimits,
+	query: func(job windows.Handle, info unsafe.Pointer, size uint32) error {
+		return windows.QueryInformationJobObject(job, windows.JobObjectBasicProcessIdList, uintptr(info), size, nil)
+	},
+	open: func(pid int) (windows.Handle, error) {
+		return windows.OpenProcess(windows.SYNCHRONIZE|windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
+	},
+	inJob: func(h, job windows.Handle) (bool, error) {
+		var in int32
+		r, _, err := procIsProcessInJob.Call(uintptr(h), uintptr(job), uintptr(unsafe.Pointer(&in))) //nolint:gosec // G103: the call's out parameter
+		if r == 0 {
+			return false, err
+		}
+		return in != 0, nil
+	},
+	wait: func(hs []windows.Handle) {
+		if _, err := windows.WaitForMultipleObjects(hs, true, windows.INFINITE); err == nil {
+			return
+		}
+		for _, h := range hs { // the batch's wait failed: each on its own
+			_, _ = windows.WaitForSingleObject(h, windows.INFINITE) //nolint:errcheck // a failed wait is read as the end
+		}
+	},
+	signalled: func(h windows.Handle) bool {
+		ev, err := windows.WaitForSingleObject(h, 0)
+		return err == nil && ev == windows.WAIT_OBJECT_0
+	},
+	closeHandle: func(h windows.Handle) { _ = windows.CloseHandle(h) }, //nolint:errcheck // a handle only
 }

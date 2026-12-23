@@ -23,10 +23,12 @@ var ErrProofFailed = errors.New("proctree: the group's proof failed")
 // per-member fallback signal (0087 R41, R83), with a "recheck" event each
 // time. While proof returns nil the ladder runs as Watch's does: SIGTERM then
 // SIGCONT to the group, a wait up to grace on the clock SetClock sets while
-// the group lists a live member other than a zombie (R67; an unlistable group
-// counts as live, R82), SIGKILL, then a wait up to WaitDelay for the listing
-// to show none, the rest named in Survivors (R84). When proof returns an
-// error nothing more is sent, and Report.Err wraps ErrProofFailed with it.
+// the group lists a member that has not ended, every thread exited (R67;
+// 0064-MADR L37; an unlistable group, or an unreadable member, counts as
+// live and goes in Report.ListErr, R82, L39), SIGKILL, then a wait up to
+// WaitDelay for the listing to show none, the rest named in Survivors (R84).
+// When proof returns an error nothing more is sent, and Report.Err wraps
+// ErrProofFailed with it.
 // EndGroup never waits on or reaps a process. It refuses, sending nothing and
 // calling no proof, a pgid of 1 or less, which a group signal would carry far
 // beyond one group, a nil proof, and this process's own group, or any group

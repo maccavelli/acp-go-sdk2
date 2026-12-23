@@ -1401,12 +1401,18 @@ describes its three layers:
   other Unix systems the reap itself (`tree_unix_other.go`). `End(grace)`
   ends the tree in one ladder: SIGTERM and SIGCONT to the group, the grace
   while live members remain, SIGKILL, a per-member fallback where the group
-  cannot be signalled, and only then the reap; on Windows the job terminated,
-  then the reap. It returns a `Report` (`report.go`): the leader's
+  cannot be signalled, and only then the reap. On Linux a process is live
+  until every one of its threads has exited (its stat `Z` or `X` with
+  `num_threads` 1 or less, from one read), and one whose stat cannot be read
+  counts as live and is named in `ListErr`. On Windows the job is frozen, its
+  members listed and a handle held on each, the job terminated, and `End`
+  waits up to `WaitDelay` for every member before the reap. It returns a
+  `Report` (`report.go`): the leader's
   `WaitStatus`, what was still there `WaitDelay` after the SIGKILL
   (`Survivors`), in which case the leader is reaped off the call once they
   are gone and `Reaped` closes then, and what could not be signalled. On a
-  tree `Attach` made, `End` sends SIGTERM to the group once. `EndGroup`
+  tree `Attach` made, `End` sends SIGTERM to the group once on Unix; on
+  Windows it waits for the job's members and never reaps the leader. `EndGroup`
   (`group_unix.go`) runs the ladder on a group whose leader is not this
   process's child, while the caller's proof holds. `Release` frees what the
   tree holds, on Windows the job's handle. Elsewhere, `js`, `wasip1` and

@@ -187,9 +187,11 @@ func (*Tree) Release() {}
 
 // End ends the tree, whichever way its leader went, with one ladder (0087
 // R7): SIGTERM, then SIGCONT, to the group (R62); a wait, up to grace on the
-// clock SetClock sets, while the leader or a live member other than a zombie
-// remains (R67), a group it cannot list counting as live (R82); SIGKILL to the
-// group; then the reap, after the last group signal (R40). What is still
+// clock SetClock sets, while the leader or a member that has not ended
+// remains (R67; 0064-MADR L37: a process has ended once every thread has
+// exited), a group it cannot list, or a member it cannot read, counting as
+// live (R82; L39); SIGKILL to the group; then the reap, after the last group
+// signal (R40). What is still
 // there WaitDelay after the SIGKILL is named in Survivors and the leader is
 // reaped off the call (R84). Report.Status is the leader's status whenever it
 // has exited (R91). A second End returns the first's report and signals
@@ -268,12 +270,13 @@ func (t *Tree) survivors(pg int) []int {
 }
 
 // reapWhenGone reaps the leader off the call once it has exited and no live
-// member of this process's user is listed (0087 R84).
+// member of this process's user is listed (0087 R84); a member that could
+// not be read, of no known user, does not hold it (0064-MADR L39).
 func (t *Tree) reapWhenGone(pg int) {
 	<-t.exit
 	for poll := time.Millisecond; ; poll = min(2*poll, 100*time.Millisecond) {
 		ms, err := sys.list(pg)
-		if err != nil || !slices.ContainsFunc(ms, func(m member) bool { return sys.own(m.uid) }) {
+		if err != nil || !slices.ContainsFunc(ms, ownReadable) {
 			break
 		}
 		time.Sleep(poll)
@@ -376,14 +379,18 @@ func waitEmpty(pg int, d time.Duration, op string, r *Report, afterKill bool, le
 }
 
 // emptyInGrace reports whether the group lists no live member of any user
-// (0087 R67). A listing that fails is live (R82).
+// (0087 R67). A listing that fails is live (R82), and so is a member that
+// could not be read, whose error goes in ListErr (0064-MADR L39).
 func emptyInGrace(pg int, r *Report) bool {
 	ms, err := sys.list(pg)
 	if err != nil {
-		if r.ListErr == nil {
-			r.ListErr = err
-		}
+		listErr(r, err)
 		return false // R82: an unlistable group is live
+	}
+	for _, m := range ms {
+		if m.err != nil {
+			listErr(r, m.err) // L39
+		}
 	}
 	return len(ms) == 0 // R67
 }
@@ -391,55 +398,75 @@ func emptyInGrace(pg int, r *Report) bool {
 // emptyAfterKill reports whether the group lists no live member of this
 // process's user (0087 R84), naming the members of another user a group
 // signal may have skipped (R83). A listing that fails leaves the leader's
-// exit to decide (R82).
+// exit to decide (R82). A member that could not be read, of no known user,
+// is live (0064-MADR L39).
 func emptyAfterKill(pg int, r *Report) bool {
 	ms, err := sys.list(pg)
 	if err != nil {
-		if r.ListErr == nil {
-			r.ListErr = err
-		}
+		listErr(r, err)
 		return true
 	}
 	empty := true
 	for _, m := range ms {
-		if sys.own(m.uid) {
+		switch {
+		case m.err != nil: // L39
+			listErr(r, m.err)
 			empty = false
-			continue
+		case sys.own(m.uid):
+			empty = false
+		default:
+			r.Unsignalled = addPid(r.Unsignalled, m.pid) // R83: left by the SIGKILL
 		}
-		r.Unsignalled = addPid(r.Unsignalled, m.pid) // R83: left by the SIGKILL
 	}
 	return empty
 }
 
-// survivorsOf are the live members of this process's user in group pg.
+// listErr keeps the first reason the group, or a member of it, could not be
+// listed (0087 R82; 0064-MADR L39).
+func listErr(r *Report, err error) {
+	if r.ListErr == nil {
+		r.ListErr = err
+	}
+}
+
+// ownReadable reports whether m was read and is of this process's user.
+func ownReadable(m member) bool { return m.err == nil && sys.own(m.uid) }
+
+// survivorsOf are the live members of this process's user in group pg. A
+// member that could not be read is named by the report's ListErr instead
+// (0064-MADR L39).
 func survivorsOf(pg int) []int {
 	var out []int
 	ms, _ := sys.list(pg) //nolint:errcheck // a failed listing names no member; the report has its error
 	for _, m := range ms {
-		if sys.own(m.uid) {
+		if ownReadable(m) {
 			out = addPid(out, m.pid)
 		}
 	}
 	return out
 }
 
-// perMember lists the group, zombies dropped; none left is success (0087
-// R67). Each member of this process's user is checked again at once and
-// signalled only while it is still that process; the others are named
-// (R41, R83). With proof, as EndGroup gives, proof must hold before each
-// member's signal, or nothing more is sent.
+// perMember lists the group, the processes that have ended dropped; none
+// left is success (0087 R67; 0064-MADR L37). Each member of this process's
+// user is checked again at once and signalled only while it is still that
+// process; the others are named (R41, R83). A member that could not be read
+// is never signalled by its pid; the report's ListErr names it (L39). With
+// proof, as EndGroup gives, proof must hold before each member's signal, or
+// nothing more is sent.
 func perMember(pg int, sig syscall.Signal, r *Report, proof func() error) error {
 	if r == nil {
 		r = &Report{}
 	}
 	ms, err := sys.list(pg)
 	if err != nil {
-		if r.ListErr == nil {
-			r.ListErr = err
-		}
+		listErr(r, err)
 		return nil
 	}
 	for _, m := range ms {
+		if m.err != nil { // L39
+			listErr(r, m.err)
+			continue
+		}
 		if !sys.own(m.uid) {
 			r.Unsignalled = addPid(r.Unsignalled, m.pid) // R41: not this process's to signal
 			continue
@@ -453,18 +480,21 @@ func perMember(pg int, sig syscall.Signal, r *Report, proof func() error) error 
 }
 
 // member is a live process of a group: its pid, its group, its real user
-// and its start time, in the kernel's own units.
+// and its start time, in the kernel's own units. err, when set, is why the
+// process could not be read: it counts as live, and its group and user are
+// unknown (0064-MADR L39).
 type member struct {
 	pid, pgid int
 	uid       uint32
 	start     uint64
+	err       error
 }
 
 // sysOps are the calls the ladder makes on the system, a seam this
 // package's tests replace.
 type sysOps struct {
 	killGroup func(pgid int, sig syscall.Signal) error
-	list      func(pgid int) ([]member, error) // live members, zombies dropped
+	list      func(pgid int) ([]member, error) // live members, the ended dropped (L37)
 	own       func(uid uint32) bool
 	pidfdOpen func(pid int) (int, error) // Linux; unsupported elsewhere (0064-MADR X9)
 }

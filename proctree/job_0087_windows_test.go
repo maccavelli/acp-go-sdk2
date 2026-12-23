@@ -2,13 +2,18 @@ package proctree
 
 import (
 	"bufio"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
+	"runtime"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -23,7 +28,11 @@ const testGrace = 3 * time.Second
 // "grandchild" as a tree of its own, in its own job, and says "ready";
 // "early" starts a "grandchild" at once, before anything else; "grandchild"
 // says "gc <pid>" and sleeps; "spin" sleeps; "exit" exits 0 at once. A
-// grandchild holds the stdout pipe it inherited.
+// grandchild holds the stdout pipe it inherited. L38's: "mtparent" is
+// "parent" whose grandchild is an "mtgrandchild", which holds eight spinning
+// threads before it says "gc <pid>"; "spawner" is "parent" that, on each
+// later "spawn" line, starts one more grandchild and says "started <pid>", or
+// "refused <errno>" when the start fails.
 const jobHelper = "PROCTREE_0087_JOB"
 
 // helperLife is how long a helper sleeps: past any test's timeout, so that
@@ -69,6 +78,66 @@ func init() {
 		os.Exit(0)
 	case "exit":
 		os.Exit(0)
+	case "mtparent":
+		_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
+		gc := grandchild()
+		gc.Env = append(os.Environ(), jobHelper+"=mtgrandchild")
+		if gc.Start() != nil {
+			os.Exit(2)
+		}
+		_, _ = os.Stdout.WriteString("ready\n")
+		_ = gc.Wait()
+		os.Exit(0)
+	case "mtgrandchild":
+		spinThreads(8)
+		_, _ = os.Stdout.WriteString("gc " + strconv.Itoa(os.Getpid()) + "\n")
+		time.Sleep(helperLife)
+		os.Exit(0)
+	case "spawner":
+		spawner()
+	}
+}
+
+// spinThreads starts n goroutines, each locked to a thread of its own and
+// spinning, and returns once every one holds its thread.
+func spinThreads(n int) {
+	var locked sync.WaitGroup
+	locked.Add(n)
+	for range n {
+		go func() {
+			runtime.LockOSThread()
+			locked.Done()
+			for {
+				runtime.Gosched()
+			}
+		}()
+	}
+	locked.Wait()
+}
+
+// spawner is the "spawner" helper.
+func spawner() {
+	in := bufio.NewReader(os.Stdin)
+	_, _ = in.ReadString('\n')
+	if grandchild().Start() != nil {
+		os.Exit(2)
+	}
+	_, _ = os.Stdout.WriteString("ready\n")
+	for {
+		if _, err := in.ReadString('\n'); err != nil {
+			time.Sleep(helperLife)
+			os.Exit(0)
+		}
+		gc := grandchild()
+		var errno windows.Errno
+		switch err := gc.Start(); {
+		case err == nil:
+			_, _ = os.Stdout.WriteString("started " + strconv.Itoa(gc.Process.Pid) + "\n")
+		case errors.As(err, &errno):
+			_, _ = os.Stdout.WriteString("refused " + strconv.Itoa(int(errno)) + "\n")
+		default:
+			_, _ = os.Stdout.WriteString("refused " + err.Error() + "\n")
+		}
 	}
 }
 
@@ -179,5 +248,132 @@ func TestJobDiesWithGobble_0087(t *testing.T) {
 	_ = cmd.Wait()
 	if _, err := io.Copy(io.Discard, br); err != nil {
 		t.Fatalf("[R4] reading to end of file: %v", err)
+	}
+}
+
+// pipeBroken reports, without waiting, whether every writer of the pipe has
+// closed it: PeekNamedPipe fails with ERROR_BROKEN_PIPE. The test has read
+// what the helpers wrote.
+func pipeBroken(r *os.File) bool {
+	var avail uint32
+	ok, _, err := procPeekNamedPipe.Call(r.Fd(), 0, 0, 0, uintptr(unsafe.Pointer(&avail)), 0)
+	return ok == 0 && errors.Is(err, windows.ERROR_BROKEN_PIPE)
+}
+
+// startParent starts the helper mode, a parent, prepared, as a tree (Watch,
+// or Attach when attach is set), has it start its grandchild once the tree
+// holds it, and returns the command, the tree, the pipe's reading end, its
+// reader, the helper's stdin and the grandchild's pid. The tree is released
+// when the test ends.
+func startParent(t *testing.T, mode string, attach bool) (*exec.Cmd, *Tree, *os.File, *bufio.Reader, io.Writer, int) {
+	t.Helper()
+	cmd, r := startHelper(t, mode)
+	in, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Prepare(cmd); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	_ = cmd.Stdout.(*os.File).Close()
+	var tr *Tree
+	if attach {
+		tr, err = Attach(cmd.Process)
+	} else {
+		tr, err = Watch(cmd)
+	}
+	if err != nil {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		t.Fatal(err)
+	}
+	t.Cleanup(tr.Release)
+	if _, err := io.WriteString(in, "go\n"); err != nil {
+		t.Fatal(err)
+	}
+	br := bufio.NewReader(r)
+	gc := grandchildOf(t, br)
+	if !running(gc) {
+		t.Fatalf("the grandchild %d is not running", gc)
+	}
+	return cmd, tr, r, br, in, gc
+}
+
+// End waits for every member of the job, not for the job's counters: once
+// End returns, a multithreaded grandchild holding a pipe has closed it, with
+// no wait (0064-MADR L38; run with -count=50).
+func TestJobEndWaitsForMembers_0087(t *testing.T) {
+	t.Cleanup(SetClock(&FakeClock{})) // never advanced: only the members' end returns End
+	_, tr, r, _, _, _ := startParent(t, "mtparent", false)
+	tr.End(testGrace)
+	if !pipeBroken(r) {
+		t.Fatal("[L38] a member's pipe is open once End returned")
+	}
+}
+
+// The job is frozen before its snapshot: a start in it between the snapshot
+// and the terminate fails with ERROR_NOT_ENOUGH_QUOTA, and the snapshot is
+// the whole job (0064-MADR L38).
+func TestJobFreezeRefusesLateChild(t *testing.T) {
+	cmd, tr, _, br, in, gc := startParent(t, "spawner", false)
+	var said string
+	var snapped []int
+	old := jobSys
+	jobSys.snapped = func(held []int) {
+		snapped = held
+		if _, err := io.WriteString(in, "spawn\n"); err != nil {
+			said = err.Error()
+			return
+		}
+		for !strings.HasPrefix(said, "started") && !strings.HasPrefix(said, "refused") {
+			line, err := br.ReadString('\n')
+			if err != nil {
+				said = err.Error()
+				return
+			}
+			said = strings.TrimSpace(line)
+		}
+	}
+	t.Cleanup(func() { jobSys = old })
+	tr.End(testGrace)
+	if want := "refused " + strconv.Itoa(int(windows.ERROR_NOT_ENOUGH_QUOTA)); said != want {
+		t.Fatalf("[L38] a start after the snapshot said %q, want %q", said, want)
+	}
+	slices.Sort(snapped)
+	want := []int{cmd.Process.Pid, gc}
+	slices.Sort(want)
+	if !slices.Equal(snapped, want) {
+		t.Fatalf("[L38] the snapshot holds %v, want the whole job %v", snapped, want)
+	}
+}
+
+// A member still running WaitDelay after the terminate is named in
+// Survivors, and End returns then; the wait goes on off the call
+// (0064-MADR L38, R92'). The test ends the job and waits for the off-call
+// reap before it restores the terminate it replaced.
+func TestWindowsMemberSurvivorNamed(t *testing.T) {
+	c := &FakeClock{}
+	t.Cleanup(SetClock(c))
+	old := terminateJob
+	terminateJob = func(windows.Handle, uint32) error { return nil } // the members outlive the job's end
+	t.Cleanup(func() { terminateJob = old })
+	_, tr, _, _, _, gc := startParent(t, "parent", false)
+	ended := make(chan Report, 1)
+	go func() { ended <- tr.End(testGrace) }()
+	c.WaitTimers(1) // an unbounded wait makes no timer, and fails at go test -timeout
+	select {
+	case rep := <-ended:
+		t.Fatalf("[L38] End returned before WaitDelay with a member running: %+v", rep)
+	default:
+	}
+	c.Advance(WaitDelay)
+	rep := <-ended
+	tr.Release()  // the job's last handle: kill-on-close ends the survivors
+	<-tr.Reaped() // the off-call wait and reap, before the terminate is restored
+	if !slices.Contains(rep.Survivors, gc) {
+		t.Fatalf("[L38] the member %d still running is not named: %+v", gc, rep)
 	}
 }

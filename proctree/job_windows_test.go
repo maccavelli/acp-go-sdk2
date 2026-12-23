@@ -6,6 +6,8 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -14,11 +16,12 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// kernel32's calls x/sys does not wrap, which only these tests make.
+// kernel32's calls x/sys does not wrap, which only these tests make;
+// IsProcessInJob is the package's own procIsProcessInJob.
 var (
 	kernel32                  = windows.NewLazySystemDLL("kernel32.dll")
-	procIsProcessInJob        = kernel32.NewProc("IsProcessInJob")
 	procGetProcessHandleCount = kernel32.NewProc("GetProcessHandleCount")
+	procPeekNamedPipe         = kernel32.NewProc("PeekNamedPipe")
 )
 
 // inJob reports whether process pid is in job.
@@ -273,31 +276,443 @@ func TestPrepareWithoutWatchStaysSuspended(t *testing.T) {
 	t.Fatalf("[X3] no thread of process %d found, so it ran and exited before any Watch: %v", cmd.Process.Pid, err)
 }
 
-// An Attach tree's End terminates the job, and never waits or reaps; its
-// Exit and Reaped are nil (0064-MADR S20).
-func TestAttachEndTerminatesOnly(t *testing.T) {
-	cmd, _ := startHelper(t, "spin")
-	if err := Prepare(cmd); err != nil {
-		t.Fatal(err)
-	}
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	_ = cmd.Stdout.(*os.File).Close()
-	tr, err := Attach(cmd.Process)
-	if err != nil {
-		t.Fatalf("[S20] Attach: %v", err)
-	}
-	defer tr.Release()
+// An Attach tree's End terminates the job and waits on its members, the
+// leader among them, and never reaps the leader: once End returns, a
+// multithreaded grandchild's pipe is closed; Exit and Reaped are nil; the
+// report has no error, status or survivor; and the caller's own reap reads
+// the job's end, exit status 1 (0064-MADR L41, S20; it replaces S20's
+// TestAttachEndTerminatesOnly here, whose checks it keeps).
+func TestAttachEndWaitsForMembers(t *testing.T) {
+	t.Cleanup(SetClock(&FakeClock{})) // never advanced: only the members' end returns End
+	var mu sync.Mutex
+	var reaps []int
+	t.Cleanup(SetHook(func(e Event) {
+		if e.Op == "reap" {
+			mu.Lock()
+			reaps = append(reaps, e.Pid)
+			mu.Unlock()
+		}
+	}))
+	cmd, tr, r, _, _, _ := startParent(t, "mtparent", true)
 	if tr.Exit() != nil || tr.Reaped() != nil {
 		t.Errorf("[S20] an Attach tree's Exit and Reaped are %v and %v, want nil", tr.Exit(), tr.Reaped())
 	}
-	if rep := tr.End(testGrace); rep.Err != nil || rep.Status != nil || len(rep.Survivors) > 0 {
-		t.Fatalf("[S20] Attach's End = %+v, want an empty report: it never waits or reaps", rep)
+	rep := tr.End(testGrace)
+	if !pipeBroken(r) {
+		t.Fatalf("[L41] a member's pipe is open once an Attach tree's End returned: %+v", rep)
+	}
+	if rep.Err != nil || rep.Status != nil || len(rep.Survivors) > 0 {
+		t.Fatalf("[L41,S20] Attach's End = %+v, want no error, status or survivor: it never reaps", rep)
+	}
+	mu.Lock()
+	reaped := slices.Contains(reaps, cmd.Process.Pid)
+	mu.Unlock()
+	if reaped {
+		t.Fatalf("[L41,S20] an Attach tree's End reaped its leader")
 	}
 	var ee *exec.ExitError
 	if err := cmd.Wait(); !errors.As(err, &ee) || ee.ExitCode() != 1 {
 		t.Fatalf("[S20] the caller's own reap after End = %v, want exit status 1 from the job's end", err)
+	}
+}
+
+// After Release, End freezes, lists and terminates nothing: it waits on the
+// leader alone, and returns once the leader has exited, not WaitDelay later,
+// with no ListErr; a Watch tree's leader is reaped, an Attach tree's is not
+// (0064-MADR L41, X4b). The SDK's hook has no freeze or list step, so the
+// seam records those calls.
+func TestEndAfterReleaseWaitsLeaderOnly(t *testing.T) {
+	for _, attach := range []bool{false, true} {
+		name := map[bool]string{false: "watch", true: "attach"}[attach]
+		t.Run(name, func(t *testing.T) {
+			t.Cleanup(SetClock(&FakeClock{})) // never advanced: End returns on the leader's exit or not at all
+			var mu sync.Mutex
+			var steps []string
+			first := make(chan string, 1) // the first of freeze, list, terminate and End's return
+			step := func(s string) {
+				mu.Lock()
+				steps = append(steps, s)
+				mu.Unlock()
+				if s != "reap" {
+					select {
+					case first <- s:
+					default:
+					}
+				}
+			}
+			t.Cleanup(SetHook(func(e Event) {
+				if e.Op == "job" || e.Op == "reap" {
+					step(e.Op)
+				}
+			}))
+			old := jobSys
+			t.Cleanup(func() { jobSys = old })
+			setLimits, query := jobSys.setLimits, jobSys.query
+			jobSys.setLimits = func(job windows.Handle, info *windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION) error {
+				step("freeze")
+				return setLimits(job, info)
+			}
+			jobSys.query = func(job windows.Handle, info unsafe.Pointer, size uint32) error {
+				step("list")
+				return query(job, info, size)
+			}
+			cmd, _ := startHelper(t, "spin")
+			if err := Prepare(cmd); err != nil {
+				t.Fatal(err)
+			}
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			_ = cmd.Stdout.(*os.File).Close()
+			var tr *Tree
+			var err error
+			if attach {
+				tr, err = Attach(cmd.Process)
+			} else {
+				tr, err = Watch(cmd)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			tr.Release() // the job's last handle: its processes end
+			ended := make(chan Report, 1)
+			go func() {
+				rep := tr.End(testGrace)
+				step("returned")
+				ended <- rep
+			}()
+			if s := <-first; s != "returned" {
+				t.Fatalf("[L41] End after Release took the step %q first: want no freeze, list or terminate", s)
+			}
+			rep := <-ended
+			if attach {
+				_ = cmd.Wait() // the caller's reap; the job ended the process
+			} else {
+				<-tr.Reaped()
+			}
+			mu.Lock()
+			got := slices.Clone(steps)
+			mu.Unlock()
+			if slices.Contains(got, "freeze") || slices.Contains(got, "list") || slices.Contains(got, "job") {
+				t.Fatalf("[L41] End after Release took the steps %v: want none of freeze, list or terminate", got)
+			}
+			if rep.ListErr != nil || len(rep.Survivors) > 0 {
+				t.Fatalf("[L41] End after Release = %+v, want no listing reported and no survivor", rep)
+			}
+			if reaped := slices.Contains(got, "reap"); reaped == attach {
+				t.Fatalf("[L41] a %s tree's leader reaped %v after Release: %v", name, reaped, got)
+			}
+		})
+	}
+}
+
+// fakeJob is a job of fake members for End, through jobSys: each pid's
+// handle is the pid itself, signalled once the test releases it.
+type fakeJob struct {
+	mu       sync.Mutex
+	cond     *sync.Cond
+	pids     []int
+	openErr  map[int]error // what OpenProcess gives for a pid, if it fails
+	inJobErr map[int]error // what IsProcessInJob gives for a pid, if it fails
+	released map[windows.Handle]bool
+	opened   []int
+	waited   []windows.Handle // the handles of every wait that returned
+	freeze   error
+	list     error
+}
+
+// withFakeJob makes End's system calls, the terminate's included, a fake
+// job of pids; they are restored when the test ends.
+func withFakeJob(t *testing.T, pids ...int) *fakeJob {
+	t.Helper()
+	f := &fakeJob{pids: pids, openErr: map[int]error{}, inJobErr: map[int]error{}, released: map[windows.Handle]bool{}}
+	f.cond = sync.NewCond(&f.mu)
+	old, oldTerminate := jobSys, terminateJob
+	terminateJob = func(windows.Handle, uint32) error { return nil }
+	jobSys = jobCalls{
+		setLimits: func(windows.Handle, *windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION) error { return f.freeze },
+		query:     f.query,
+		open: func(pid int) (windows.Handle, error) {
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			if err := f.openErr[pid]; err != nil {
+				return 0, err
+			}
+			f.opened = append(f.opened, pid)
+			return windows.Handle(pid), nil
+		},
+		inJob: func(h, _ windows.Handle) (bool, error) {
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			if err := f.inJobErr[int(h)]; err != nil {
+				return false, err
+			}
+			return true, nil
+		},
+		wait: func(hs []windows.Handle) {
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			for slices.ContainsFunc(hs, func(h windows.Handle) bool { return !f.released[h] }) {
+				f.cond.Wait()
+			}
+			f.waited = append(f.waited, hs...)
+		},
+		signalled: func(h windows.Handle) bool {
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			return f.released[h]
+		},
+		closeHandle: func(windows.Handle) {},
+	}
+	t.Cleanup(func() { jobSys, terminateJob = old, oldTerminate })
+	return f
+}
+
+// query answers JobObjectBasicProcessIdList into the buffer it is given,
+// with ERROR_MORE_DATA when the pids do not all fit.
+func (f *fakeJob) query(_ windows.Handle, info unsafe.Pointer, size uint32) error {
+	if f.list != nil {
+		return f.list
+	}
+	const word = unsafe.Sizeof(uintptr(0))
+	buf := unsafe.Slice((*uintptr)(info), uintptr(size)/word)
+	head := 8 / word
+	n := min(len(buf)-int(head), len(f.pids))
+	counts := (*[2]uint32)(info)
+	counts[0], counts[1] = uint32(len(f.pids)), uint32(n)
+	for i := range n {
+		buf[head+uintptr(i)] = uintptr(f.pids[i])
+	}
+	if n < len(f.pids) {
+		return windows.ERROR_MORE_DATA
+	}
+	return nil
+}
+
+func (f *fakeJob) release(pids ...int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, p := range pids {
+		f.released[windows.Handle(p)] = true
+	}
+	f.cond.Broadcast()
+}
+
+func (f *fakeJob) record() (opened []int, waited []windows.Handle) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.opened), slices.Clone(f.waited)
+}
+
+// fakeTree is a Watch tree of the fake job whose leader, its first member,
+// has exited; its command was never started, so its reap returns an error
+// at once. It is never released: its job handle is not a real one.
+func fakeTree(leader int) *Tree {
+	exit := make(chan struct{})
+	close(exit)
+	return &Tree{job: windows.Handle(1), pid: leader, cmd: &exec.Cmd{}, exit: exit, reapedc: make(chan struct{})}
+}
+
+// members are the pids from..to.
+func members(from, to int) []int {
+	var ps []int
+	for p := from; p <= to; p++ {
+		ps = append(ps, p)
+	}
+	return ps
+}
+
+// endAsync runs End in a goroutine; the channel gives its report.
+func endAsync(tr *Tree) <-chan Report {
+	done := make(chan Report, 1)
+	go func() { done <- tr.End(testGrace) }()
+	return done
+}
+
+// End waits on every member, in batches of 64 handles: with 70 members it
+// returns only once the 70th has ended, and names it alone when it is held
+// past WaitDelay (0064-MADR L38).
+func TestJobEndWaitsBeyond64(t *testing.T) {
+	const leader, last = 101, 170
+	t.Run("returns_after_the_70th", func(t *testing.T) {
+		t.Cleanup(SetClock(&FakeClock{})) // never advanced
+		f := withFakeJob(t, members(leader, last)...)
+		f.release(members(leader, last-1)...)
+		tr := fakeTree(leader)
+		done := endAsync(tr)
+		f.release(last)
+		rep := <-done
+		opened, waited := f.record()
+		if len(opened) != last-leader+1 {
+			t.Fatalf("[L38,L40] %d of the job's %d members were listed", len(opened), last-leader+1)
+		}
+		if !slices.Contains(waited, windows.Handle(last)) || len(rep.Survivors) != 0 {
+			t.Fatalf("[L38] End returned without waiting on the 70th member (waited %v): %+v", waited, rep)
+		}
+	})
+	t.Run("held_past_WaitDelay", func(t *testing.T) {
+		c := &FakeClock{}
+		t.Cleanup(SetClock(c))
+		f := withFakeJob(t, members(leader, last)...)
+		f.release(members(leader, last-1)...)
+		tr := fakeTree(leader)
+		done := endAsync(tr)
+		c.WaitTimers(1)
+		c.Advance(WaitDelay)
+		rep := <-done
+		f.release(last)
+		<-tr.Reaped() // the off-call wait, before the seam is restored
+		if opened, _ := f.record(); len(opened) != last-leader+1 {
+			t.Fatalf("[L38,L40] %d of the job's %d members were listed", len(opened), last-leader+1)
+		}
+		if !slices.Equal(rep.Survivors, []int{last}) {
+			t.Fatalf("[L38] want the 70th member alone named, held past WaitDelay: %+v", rep)
+		}
+	})
+}
+
+// A pid list that does not fit is queried again in a buffer grown to the
+// count reported, so every member is listed and waited on (0064-MADR L40).
+func TestJobPidListGrows(t *testing.T) {
+	const leader, last = 101, 170
+	t.Cleanup(SetClock(&FakeClock{})) // never advanced
+	f := withFakeJob(t, members(leader, last)...)
+	f.release(members(leader, last)...)
+	rep := fakeTree(leader).End(testGrace)
+	opened, waited := f.record()
+	for _, p := range members(leader, last) {
+		if !slices.Contains(opened, p) {
+			t.Fatalf("[L40] member %d was not listed (%d listed): %+v", p, len(opened), rep)
+		}
+		if !slices.Contains(waited, windows.Handle(p)) { // the wait on each is L38's
+			t.Fatalf("[L40,L38] member %d was listed and not waited on: %+v", p, rep)
+		}
+	}
+}
+
+// waitDelayed advances c past End's timer once End has made it, and returns
+// End's report, failing unless End returned only when the timer fired: an
+// End that returns before WaitDelay stops its timer, which then never fires.
+func waitDelayed(t *testing.T, c *FakeClock, done <-chan Report, why string) Report {
+	t.Helper()
+	var tm *fakeTimer
+	for tm == nil {
+		c.mu.Lock()
+		if len(c.timers) > 0 {
+			tm = c.timers[0]
+		}
+		c.mu.Unlock()
+		if tm != nil {
+			break
+		}
+		select {
+		case rep := <-done:
+			t.Fatalf("[L40] End returned before WaitDelay after %s: %+v", why, rep)
+		default:
+			time.Sleep(time.Millisecond)
+		}
+	}
+	c.Advance(WaitDelay)
+	rep := <-done
+	c.mu.Lock()
+	fired := tm.fired
+	c.mu.Unlock()
+	if !fired {
+		t.Fatalf("[L40] End returned before WaitDelay after %s, its timer stopped unfired: %+v", why, rep)
+	}
+	return rep
+}
+
+// A freeze or a listing that fails is reported in ListErr, the job is still
+// terminated, and End waits the whole WaitDelay before it returns, though
+// every handle it holds is signalled (0064-MADR L40).
+func TestJobEnumerationFailsSafe(t *testing.T) {
+	const leader = 101
+	for _, step := range []string{"freezing", "listing"} {
+		t.Run(step, func(t *testing.T) {
+			c := &FakeClock{}
+			t.Cleanup(SetClock(c))
+			var mu sync.Mutex
+			terminated := false
+			t.Cleanup(SetHook(func(e Event) {
+				if e.Op == "job" && e.Pid == leader {
+					mu.Lock()
+					terminated = true
+					mu.Unlock()
+				}
+			}))
+			f := withFakeJob(t, members(leader, leader+2)...)
+			if step == "freezing" {
+				f.freeze = windows.ERROR_ACCESS_DENIED
+			} else {
+				f.list = windows.ERROR_ACCESS_DENIED
+			}
+			f.release(members(leader, leader+2)...)
+			rep := waitDelayed(t, c, endAsync(fakeTree(leader)), "a failed "+step)
+			if rep.ListErr == nil || !strings.Contains(rep.ListErr.Error(), step) {
+				t.Fatalf("[L40] the failed %s is not in ListErr: %+v", step, rep)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if !terminated {
+				t.Fatalf("[L40] the job was not terminated after a failed %s", step)
+			}
+		})
+	}
+}
+
+// A member whose opening is denied is named in NoHandle and never waited on;
+// the others are waited on. One that has exited since the listing (no such
+// process) is dropped, not named. One whose opening fails otherwise, or
+// whose membership check fails, is named in ListErr, and End then waits the
+// whole WaitDelay (0064-MADR L40).
+func TestJobMemberNoHandleNamed(t *testing.T) {
+	const leader, other, last = 101, 102, 103
+	t.Run("denied", func(t *testing.T) {
+		t.Cleanup(SetClock(&FakeClock{})) // never advanced
+		f := withFakeJob(t, leader, other, last)
+		f.openErr[other] = windows.ERROR_ACCESS_DENIED
+		f.release(leader, other, last)
+		rep := fakeTree(leader).End(testGrace)
+		if !slices.Equal(rep.NoHandle, []int{other}) || rep.ListErr != nil {
+			t.Fatalf("[L40] the member whose opening was denied is not named alone in NoHandle: %+v", rep)
+		}
+		_, waited := f.record()
+		if slices.Contains(waited, windows.Handle(other)) {
+			t.Fatalf("[L40] the member whose opening was denied was waited on: %v", waited)
+		}
+		if !slices.Contains(waited, windows.Handle(last)) { // the wait on each is L38's
+			t.Fatalf("[L40,L38] the members waited on are %v", waited)
+		}
+	})
+	t.Run("exited", func(t *testing.T) {
+		t.Cleanup(SetClock(&FakeClock{})) // never advanced
+		f := withFakeJob(t, leader, other, last)
+		f.openErr[other] = windows.ERROR_INVALID_PARAMETER
+		f.release(leader, other, last)
+		rep := fakeTree(leader).End(testGrace)
+		if len(rep.NoHandle) > 0 || rep.ListErr != nil || len(rep.Survivors) > 0 {
+			t.Fatalf("[L40] a member that exited before its opening was reported: %+v", rep)
+		}
+	})
+	for _, c := range []struct {
+		name string
+		set  func(*fakeJob)
+	}{
+		{"open_fails", func(f *fakeJob) { f.openErr[other] = windows.ERROR_NOT_ENOUGH_MEMORY }},
+		{"membership_check_fails", func(f *fakeJob) { f.inJobErr[other] = windows.ERROR_INVALID_HANDLE }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			clock := &FakeClock{}
+			t.Cleanup(SetClock(clock))
+			f := withFakeJob(t, leader, other, last)
+			c.set(f)
+			f.release(leader, other, last)
+			rep := waitDelayed(t, clock, endAsync(fakeTree(leader)), c.name)
+			if rep.ListErr == nil || !strings.Contains(rep.ListErr.Error(), strconv.Itoa(other)) || len(rep.NoHandle) > 0 {
+				t.Fatalf("[L40] the member %d is not named in ListErr alone: %+v", other, rep)
+			}
+		})
 	}
 }
 

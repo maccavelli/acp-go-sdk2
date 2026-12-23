@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-12-22
+date: 2026-12-23
 associated-madr: "0064-MADR-export-the-process-tree-and-supervisor.md"
 ---
 
@@ -532,7 +532,7 @@ more for as long as the test wants. Each test reads that state before it goes on
    | PL-L37a | L37 | the `Z`-only rule restored in `readStat` | `TestLadderZombieLeaderWithThreadsIsLive_0087` | the Linux machine |
    | PL-L37b | L37 | `num_threads` read from a second, separate read (`/proc/<pid>/status` `Threads:`) | `TestProcessEndedRule` | the Linux machine |
    | PL-L37c | L37 | `signalMember` skips a `Z` main thread | `TestPerMemberSignalsZombieLeaderWithThreads` | the Linux machine |
-   | PL-L38a | L38 | `End` waits until the job's `ActiveProcesses` is 0 | `TestJobEndWaitsForMembers_0087` | the Windows laptop |
+   | PL-L38a | L38 | `End` waits until the job's `ActiveProcesses` is 0 | ~~`TestJobEndWaitsForMembers_0087`~~ `TestJobEndWaitsBeyond64` *(2026-12-23, the owner: "Catch it with the 64-handle test (Recommended)"; a valid catch of the bug class, not behavioural proof: the plant's `QueryInformationJobObject` fails at once on fake handle 1 and `End` waits on no handle, "waited []"; `TestJobEndWaitsForMembers_0087` remains the real-process guard)* | the Windows laptop |
    | PL-L38b | L38 | no freeze before the snapshot | `TestJobFreezeRefusesLateChild` | the Windows laptop |
    | PL-L37d | L37 | `num_threads == 1` in place of `<= 1` (record pass 10, M5; gobble-cli's PL93b) | `TestProcessEndedRule` (`Z`/0, `X`/0) | the Linux machine |
    | PL-L37e | L37 | `children` drops a child whose stat reads `Z` (M2) | `TestSubreaperReapsAdoptedDuringTree/zmain_adopted` | the Linux machine |
@@ -1668,3 +1668,149 @@ re-check); `proctree/supervisor_linux.go:54`-`:65` (`reapZombieChildren`, the re
 that and the owner's word.
 
 **Gates.** `make check-records markdownlint` on an rsync copy of the tree: in the builder's report. Nothing staged.
+
+### Phase P5, pass 1 (2026-12-23)
+
+**Base.** `ce1c09a` (the records), `git status` clean at the start; the owner's word, quoted: **"Accept both, build P1b then
+SDK P5 (Recommended)"**. gobble-cli's P1b (`cfabac2`) was read for parity of behaviour; the SDK's seams are its own. P5 has
+no stop rule of its own: P0's "a difference is a deviation: stop" governs step 1, and step 6 runs as X20 does, "A failure
+is a deviation: stop and report; the tag waits."
+
+**Step 1, re-grounded at `ce1c09a`** (`git diff --stat 10a8056 ce1c09a -- proctree` is empty, so every cite of `10a8056`
+holds): `proctree/tree_linux.go:80` (`listGroup` drops `st.zombie`), `:121` (the `Z`/`X` state read), `:163`-`:165`
+(`signalMember`'s re-check); `proctree/supervisor_linux.go:59` (`reapZombieChildren` reads `st.zombie`);
+`proctree/tree_windows.go:291`-`:318` (`End`; L38's `:291`-`:320` runs two lines past `End` into `reapWhenGone`'s comment,
+which this phase removes); `EndGroup`'s listing is `waitEmpty` and `survivorsOf` in `proctree/tree_unix.go`, called from
+`proctree/group_unix.go:53`-`:61`. No cite moved.
+
+**What was built** (uncommitted; 11 files under `proctree/`, +1,579 -153 against `ce1c09a`):
+
+* L37: `readStat` parses state, group, `num_threads` (field 20) and start time from one read (`parseStat`); `ended` is
+  `Z` or `X` with `num_threads <= 1`; `listGroup`, `signalMember`'s re-check and `reapZombieChildren` use it. `/proc` is
+  read through a seam, `procFS`.
+* L39: a stat or status read that fails other than with `ENOENT` or `ESRCH` keeps the pid in the listing with an error
+  naming it (`member.err`); `emptyInGrace`, `emptyAfterKill` and `perMember` put it in `ListErr` (the first reason is
+  kept, as R82's group error is) and count it live; it is never signalled by pid and holds neither `Survivors` nor the
+  off-call reap.
+* L38, L40, L41 (Windows): `End` freezes the job (its own limits ORed with `JOB_OBJECT_LIMIT_ACTIVE_PROCESS`, limit 1),
+  lists it (the buffer grown on `ERROR_MORE_DATA` to the reported count), opens each pid and keeps it only while
+  `IsProcessInJob` says it is the job's, terminates, and waits on every handle in batches of 64 and on the leader, up to
+  `WaitDelay`; what is unsignalled is named in `Survivors`, and the wait, the handles' close and a `Watch` tree's reap go
+  on off the call. `Attach` now keeps the `SYNCHRONIZE` handle `assign` duplicates; after `Release` `End` waits on the
+  leader only. End's calls go through a seam, `jobSys`; the existing `terminateJob` seam stays.
+* The brief's three gobble P1b review points, each avoided within L40: an `IsProcessInJob` failure, and an `OpenProcess`
+  failure other than denied or no-such-process, name the pid in `ListErr` and make the wait fail safe; only
+  `ERROR_ACCESS_DENIED` goes in `NoHandle`, and `ERROR_INVALID_PARAMETER` (the pid has exited) drops the pid; the
+  survivor test, `TestWindowsMemberSurvivorNamed`, releases the job and waits for `Reaped` before its seam is restored
+  (`TestJobEndWaitsBeyond64/held_past_WaitDelay` likewise). The extra legs are in `TestJobMemberNoHandleNamed`
+  (`exited`, `open_fails`, `membership_check_fails`).
+* Docs: the doc comments of `End`, `Attach`, `Release`, `EndGroup` and `Report` (`NoHandle`, `ListErr`, `Survivors`),
+  `proctree/doc.go`; `CHANGELOG.md` (below); `docs/architecture.md`'s "The tree and its ladder", which the change made
+  false, as `RELEASING.md`'s rule for a code change asks; the release notes
+  [0066-REPORT-release-notes-v1-39-1.md](../reports/0066-REPORT-release-notes-v1-39-1.md) with its `docs/README.md` row.
+  No exported name changes.
+
+**Deviations, dated 2026-12-23 (placement only; no row, test or plant changes):**
+
+* The `zmain` helper and the `EndGroup` leg, `TestEndGroupZombieLeaderWithThreadsIsLive`, are in
+  `proctree/ladder_0087_linux_test.go`, not `tree_test.go` and `group_unix_test.go`: the helper is Linux-only and must run
+  in the internal package's `init` while the main goroutine holds the main thread, beside the package's other helper
+  modes; `tree_test.go` is the external package.
+* `FuzzReadStat` did not exist; it is new, seeded with `TestProcessEndedRule`'s stat lines.
+* The Windows leg of `TestAttachEndTerminatesOnly` is replaced by `TestAttachEndWaitsForMembers`, which keeps its checks
+  (`Exit` and `Reaped` nil, no `Err`, `Status` or `Survivors`, the caller's reap reading exit status 1).
+* The hook's vocabulary (S19) has no freeze or list step, so `TestEndAfterReleaseWaitsLeaderOnly` reads those through the
+  `jobSys` seam and the terminate through the hook's `job`; `TestJobFreezeRefusesLateChild` reads the snapshot through
+  the seam's `snapped`.
+* `CHANGELOG.md`: `v1.39.0` was tagged with its entries still under `Unreleased`; they now sit under
+  `## v1.39.0 — 2026-12-22` with the release-notes link, as `RELEASING.md` asks, and `Unreleased` holds P5's two entries.
+* `TestSubreaperReapsAdoptedDuringTree/zmain_adopted`: PL-L37e was not caught on its first run (the break also stops the
+  reap of the adopted `sleep`, whose `t.Fatalf` [U85] ended the subtest before L37's check). That check is now
+  `t.Errorf`, so both rows' checks run; caught on the re-run.
+
+**Rows red to green.** Red is each row's plants, which restore the behaviour as built (PL-L37a, PL-L39a, PL-L39b,
+PL-L41a) or break one decided part; green is the same test on the tree.
+
+| Row | Tests (green on its host) |
+| :--- | :--- |
+| L37 | `TestProcessEndedRule` (15 cases), `FuzzReadStat` (15 seeds), `TestLadderZombieLeaderWithThreadsIsLive_0087`, `TestEndGroupZombieLeaderWithThreadsIsLive`, `TestPerMemberSignalsZombieLeaderWithThreads`, `TestSubreaperReapsAdoptedDuringTree/zmain_adopted` |
+| L38 | `TestJobEndWaitsForMembers_0087`, `TestJobFreezeRefusesLateChild`, `TestWindowsMemberSurvivorNamed`, `TestJobEndWaitsBeyond64`; U4's and R92''s tests green |
+| L39 | `TestProcessEndedRule`'s six L39 cases, `TestLadderUnreadableMemberFailsSafe` |
+| L40 | `TestJobPidListGrows`, `TestJobEnumerationFailsSafe`, `TestJobMemberNoHandleNamed` |
+| L41 | `TestAttachEndWaitsForMembers`, `TestEndAfterReleaseWaitsLeaderOnly`; `TestEndAfterReleaseReaps` (X4b) green |
+
+**Step 4, the plants** (go-shared `scripts/plant.py`, each a command plant running only its catching test on its own
+scratch clone):
+
+| Host | Plants | Result |
+| :--- | :--- | :--- |
+| the Linux machine, `run-on-host --host <linux> --no-wsl --with-git` | PL-L37a to PL-L37e, PL-L39a, PL-L39b | run 1: 6 of 7 (PL-L37e not caught, above); run 2, after the test fix: `plants: 7 run, 7 caught, 0 not caught` |
+| the Windows laptop, `run-on-host --host <windows> --with-git` | PL-L38a to PL-L38d, PL-L40a to PL-L40c, PL-L41a, PL-L41b, and PL-L38a against `TestJobEndWaitsBeyond64` (evidence, not counted) | run 1: `plants: 10 run, 10 caught, 0 not caught`; run 2, on the tree after the lint fix (a rename and two comments, no behaviour): `plants: 10 run, 9 caught, 1 not caught`, PL-L38a "nothing failed" at `-count=50` |
+
+**PL-L38a is not caught reliably by its test (stop).** Run 1 caught it, "[L38] a member's pipe is open once End
+returned"; run 2 did not, 50 of 50 passing, as gobble-cli's P1b found for its PL97a. Its break, a wait for the job's
+`ActiveProcesses` to read 0, is caught every time by `TestJobEndWaitsBeyond64` ("[L38] End returned without waiting on
+the 70th member", runs 1 and 2). The other fifteen plants are caught on every run; 15 of 16 as the PLAN names them. First failing lines: PL-L37a "[L37] want the grace, SIGKILL, then the
+reap"; PL-L37b and PL-L37d "[L37] listed true, want false"; PL-L37c "[L37] … not signalled after its re-check"; PL-L37e
+"[L37] the adopted zmain helper … still holds the tool's output"; PL-L39a and PL-L39b "[L39] listed false, want true";
+PL-L38b "[L38] a start after the snapshot said \"started …\", want \"refused 1816\""; PL-L38c "[L38] End returned without
+waiting on the 70th member"; PL-L38d "[L38] the member … still running is not named"; PL-L40a "[L40] member 165 was not
+listed (64 listed)"; PL-L40b "[L40] End returned before WaitDelay after a failed freezing"; PL-L40c "[L40] the member
+whose opening was denied is not named alone in NoHandle"; PL-L41a "[L41] a member's pipe is open once an Attach tree's End
+returned"; PL-L41b "[L41] End after Release took the step \"freeze\" first".
+
+~~*Open, for the owner (2026-12-23).*~~ *Ruled 2026-12-23, the owner: "Catch it with the 64-handle test (Recommended)". This ruling takes option (1) below: PL-L38a's catch moves to `TestJobEndWaitsBeyond64`, with the honest note that its plant's real `QueryInformationJobObject` call fails at once on fake handle 1, so `End` never waits on any handle ("waited []"): a valid catch of the bug class, not behavioural proof. `TestJobEndWaitsForMembers_0087 -count=50` stays the real-process guard. Options (2) and (3) are not part of this ruling.* PL-L38a's catch, as gobble-cli's PL97a was put (gobble-cli
+`0087-PLAN-identify-and-clean-up-stuck-and-orphaned-tool-runs-with-a-registry-and-supervisors.md`, where the owner ruled
+**"Catch it with the 64-handle test (Recommended)"** for the same break): (1, recommended) re-home PL-L38a's catch to
+`TestJobEndWaitsBeyond64`, which fails under it on every run through the wait seam, and keep
+`TestJobEndWaitsForMembers_0087 -count=50` as the real-process guard: a dated note on L38's plant cell in the MADR and on
+PL-L38a's row above, no code, no new run. (2) Add to `TestJobEndWaitsForMembers_0087` a check, through the `jobSys`
+seam, that every snapshot handle was waited on before `End` returned: one test change, a note on L38's test cell, and a
+Windows plant run. (3) Probe a slower member teardown on the Windows laptop until the pipe stays open under PL-L38a:
+cost unknown, outcome uncertain. Doing nothing leaves P5's exit criterion unmet (a plant its named test does not catch),
+so the tag waits.
+
+**Step 5, the gates.**
+
+| Gate | Host | Exit |
+| :--- | :--- | :--- |
+| `make api` against `v1.39.0`: "0 incompatible, 0 compatible"; "reported packages unstable, remote, proctree: 0 incompatible, not gated" | this macOS machine; the Linux machine (CI step); this macOS machine again on the tree after the lint fix (resumed pass) | 0, 0, 0 (the same two lines) |
+| `go doc -short` and `go doc -all`'s declarations of `./proctree` equal `v1.39.0`'s under `linux`, `darwin`, `freebsd`, `windows`, `js`, `wasip1` (a scratch check, seen to fail 12 of 12 against `v1.38.0`) | this macOS machine | 0 |
+| ci.yml's Linux job: go line, `go mod download`, `make api`, `go test -shuffle=on ./...` (both modules), `go build ./example/...`, `-race` (both modules), `GOEXPERIMENT=nojsonv2`, `govulncheck` (both), `go vet` (both), `gofmt -l`, `go mod tidy -diff` (both), `make markdownlint`, actionlint, `make check-records`, `make disclosure-check` | the Linux machine | 0 each |
+| `make lint` | the Linux machine | run 1: 2 (`GOOS=windows`: two unused `//nolint:gosec` and revive's confusing-naming on `end`), fixed (the two directives removed, `end` renamed `runEnd`); run 2: 0, `0 issues.` for each of the four runs |
+| `make check-tools` | the Linux machine; this macOS machine | in run-on-host's work root: 2, twice (`test_schema_version_guard` timed out at 300 s; the cause below, not P5's); on a fresh clone of the tree, as ci.yml's checkout has it: 0, `Ran 93 tests … OK`, `Ran 65 tests … OK`, `check-ci-filters: 0 problem(s)`; this macOS machine: 0 |
+| ci.yml's macOS job: `go mod download`, `go test -shuffle=on ./...` (both modules), `go build ./example/...` | this macOS machine, `run-heavy` | 0 each |
+| ci.yml's Windows job: the same and `-race` (both modules) | the Windows laptop | run 1 and run 2 (the tree after the lint fix): 0 each |
+| `golangci-lint` v2.15.0 over `./proctree/...` for `darwin`, `linux`, `windows` | this macOS machine | 0, 0, 0 |
+| `make check-records`, `make markdownlint`, actionlint, `make disclosure-check` | this macOS machine | 0 each |
+
+**`test_schema_version_guard`'s timeout on the Linux machine is the work root's file times, not P5** (resumed pass,
+2026-12-23, after a usage stop). Its command, `make -n -B release ACP_VERSION= VERSION=9.9.9`, ran release's sub-makes'
+recipes there rather than printing them; a plain two-level makefile does pass `-n` down on that host, so why release's
+do not is not isolated. Which recipes run then depends on file times. run-on-host's rsync keeps this machine's times,
+under which `README.md` is newer than `schema/version`, so `version`'s recipe (the generator, `gofmt -w`) and then
+`make test`, the whole suite, ran past the 300 s timeout. A fresh checkout's times put `README.md` first, its recipe
+fails at once on "mdsh not found", and the test reads only the printed lines. Evidence, each under a 90 s timeout: HEAD's
+bytes with the work root's times, timed out (`go test` output in the log); HEAD's bytes with fresh times, exit 2 in
+0.3 s; the tree's bytes with this macOS machine's GNU make 4.4.1, 0.8 s, and the test `ok` on HEAD's and the tree's
+bytes. ci.yml's `make check-tools` on a fresh clone of the tree: 0 (above). A follow-up, outside P5's rows: the guard
+test can run the generator, `gofmt -w` and the suite in the tree it runs in.
+
+**The race repeats** (`GOMAXPROCS=2 -race -count=50`): the Linux machine, the seven Linux tests above with
+`TestLinuxGroupSignalRefusedFallback_0087`, 50 `--- PASS` each, `ok`, no `DATA RACE`; this macOS machine, the Unix ladder
+and `EndGroup` tests over the shared `tree_unix.go` (`ok … 164.807s`); the Windows laptop, the thirteen Windows tests of
+L38, L40, L41, R92', X4b and U4, `TestJobEndWaitsForMembers_0087` among them, 50 `--- PASS` each, `ok … 90.673s`, no
+`DATA RACE`.
+
+**Step 6, the consumer run** (X20's form: a scratch copy of this tree and a scratch clone of gobble-cli at `cfabac2`, `go
+mod edit -replace github.com/maccavelli/acp-go-sdk2=../acp-go-sdk2`, `GOWORK=off`, no `go.work`): `go test -race
+-count=1 ./internal/proctree/... ./mcpclient/... ./tool/builtin/...`, exit 0 on this macOS machine (`ok` ×3, `run-heavy`)
+and on the Linux machine (`ok` ×3, `run-on-host --no-wsl --race`). gobble-cli's tree was not touched.
+
+**Not done (the owner's).** Staging, the commit, the push, reading CI, and the tag `v1.39.1` with P4 step 7's m11 sha check.
+P4's three-host `-race` run before the push is the coordinator's. The PLAN stays `in-progress`. P5's exit waits on the
+owner's ruling on PL-L38a (above); every other plant is caught on its host.
+
+**Follow-ups, outside P5's rows:** `Report.String`'s `NoHandle` text says "no pidfd could be opened", which is wrong on
+Windows; `Attach`'s handle on its leader is held until `End` runs, so an `Attach` tree that is released and never ended
+keeps one handle.

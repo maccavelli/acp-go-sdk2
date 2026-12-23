@@ -24,7 +24,8 @@ import (
 // as a helper, never in a supervisor: "pdeathsig" prints its own death
 // signal; "orphan-pair" starts a "pair-a" in a session of its own, prints the
 // pids it reports, and exits, orphaning it; "pair-a" starts a sleeping child,
-// prints its own pid and the child's, and sleeps.
+// prints its own pid and the child's, and sleeps; "orphan-zmain" starts the
+// zmain helper in a session of its own, sharing its stdout, and exits.
 const linuxHelperEnv = "PROCTREE_LINUX_HELPER"
 
 func init() {
@@ -58,6 +59,15 @@ func init() {
 			os.Exit(2)
 		}
 		_, _ = os.Stdout.WriteString(line)
+		os.Exit(0)
+	case "orphan-zmain": // L37: a zmain helper in a session of its own, left to the supervisor
+		z := exec.Command(os.Args[0]) //nolint:noctx // G204: the test binary itself, which outlives this helper
+		z.Env = zmainEnv()
+		z.Stdout = os.Stdout
+		z.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		if err := z.Start(); err != nil {
+			os.Exit(2)
+		}
 		os.Exit(0)
 	case "pair-a":
 		b := exec.Command("sleep", "300") //nolint:noctx // a child that outlives nothing it is not meant to
@@ -365,7 +375,7 @@ func TestSubreaperReapsAdoptedDuringTree(t *testing.T) {
 					adopted, b, readBound)
 			}
 		}
-		if st, err := readStat(tool); err != nil || st.zombie {
+		if st, err := readStat(tool); err != nil || st.ended {
 			t.Fatalf("[U85] the tool %d is no longer running (%v): the reap was not while the tree ran", tool, err)
 		}
 		_ = s.toolIn.Close()
@@ -399,6 +409,60 @@ func TestSubreaperReapsAdoptedDuringTree(t *testing.T) {
 			if err := syscall.Kill(p, 0); !errors.Is(err, syscall.ESRCH) {
 				t.Errorf("[U85] the adopted process %d (of %d, %d) outlived the supervisor's end (%v): want every round run", p, a, b, err)
 			}
+		}
+	})
+	// An adopted child whose main thread has exited while another thread runs
+	// has not ended: the reap on SIGCHLD leaves it, still there and waitable,
+	// while the tree runs; at the end it is killed and reaped by pid, and the
+	// pipe it held reads end of file (0064-MADR L37, U85).
+	t.Run("zmain_adopted", func(t *testing.T) {
+		exe, err := os.Executable()
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The orphan helper leaves a zmain helper to the supervisor; once the
+		// test has its line, an adopted sleep exits while the tree runs, so the
+		// supervisor reaps on SIGCHLD with the zmain helper among its children.
+		s := superviseTool(t, supOpts{env: []string{linuxHelperEnv + "=orphan-zmain"}}, "/bin/sh", "-c",
+			`"$0"; read y; (sleep 0.2 & echo $!); read x`, exe)
+		s.expect(t, "L37", "ready")
+		s.expect(t, "L37", "started")
+		zm := readZmain(t, s.toolReader())
+		if _, err := s.toolIn.WriteString("go\n"); err != nil {
+			t.Fatal(err)
+		}
+		line, err := s.toolReader().ReadString('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		adopted, err := strconv.Atoi(strings.TrimSpace(line))
+		if err != nil {
+			t.Fatalf("the tool said %q: %v", line, err)
+		}
+		// Not fatal: the zmain helper's own checks below still run, so a listing
+		// that drops every Z child fails both rows.
+		stat := "/proc/" + strconv.Itoa(adopted) + "/stat"
+		for deadline := time.Now().Add(readBound); ; time.Sleep(10 * time.Millisecond) {
+			if _, err := os.ReadFile(stat); errors.Is(err, fs.ErrNotExist) {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Errorf("[U85] the adopted sleep %d is still there %v after its exit: no reap on SIGCHLD", adopted, readBound)
+				break
+			}
+		}
+		if st, err := readStat(zm); err != nil || st.state != 'Z' || st.threads < 2 {
+			t.Fatalf("[L37] the adopted zmain helper %d reads %c with %d threads (%v) after the reap on SIGCHLD: want it there, Z with 2 or more",
+				zm, st.state, st.threads, err)
+		}
+		_ = s.toolIn.Close()
+		s.rest(t)
+		s.wait(t)
+		if !pipeEnded(s.toolOut, s.toolReader()) {
+			t.Fatalf("[L37] the adopted zmain helper %d still holds the tool's output once the supervisor has exited: it was never killed", zm)
+		}
+		if err := syscall.Kill(zm, 0); !errors.Is(err, syscall.ESRCH) {
+			t.Fatalf("[L37] the adopted zmain helper %d outlived the supervisor's end (%v)", zm, err)
 		}
 	})
 }

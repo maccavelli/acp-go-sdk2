@@ -25,8 +25,11 @@
 //   - The tree and its ladder: Watch, once the command has started, returns
 //     the Tree whose leader's exit Exit reports unreaped, and whose End ends
 //     the tree in one ladder at any end: on Unix SIGTERM and SIGCONT to the
-//     group, a grace while live members remain, SIGKILL, and only then the
-//     reap; on Windows the job terminated, then the reap. What survives
+//     group, a grace while live members remain (a process is live until
+//     every one of its threads has exited, and one that cannot be read
+//     counts as live), SIGKILL, and only then the reap; on Windows the job
+//     frozen, its members listed and held, the job terminated, a wait for
+//     every member, then the reap. What survives
 //     SIGKILL is reported, and reaped off the call. Attach is the tree of a
 //     process its caller reaps itself. EndGroup runs the ladder on a group
 //     whose leader is not this process's child, while the caller's proof

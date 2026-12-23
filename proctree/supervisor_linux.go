@@ -48,15 +48,15 @@ func children(leader int) []int {
 }
 
 // reapZombieChildren reaps, by pid and without waiting, each adopted child
-// the listing shows a zombie, never the leader (0087 R85). Never wait4(-1).
-// While no leader is recorded (0) it reaps nothing: any child may then be
-// the leader (0064-MADR L30).
+// the listing shows ended, every thread exited, never the leader (0087 R85;
+// 0064-MADR L37). Never wait4(-1). While no leader is recorded (0) it reaps
+// nothing: any child may then be the leader (0064-MADR L30).
 func reapZombieChildren(leader int) {
 	if leader == 0 { // L30
 		return
 	}
 	for _, pid := range children(leader) {
-		if st, err := readStat(pid); err != nil || !st.zombie {
+		if st, err := readStat(pid); err != nil || !st.ended {
 			continue
 		}
 		var ws unix.WaitStatus
