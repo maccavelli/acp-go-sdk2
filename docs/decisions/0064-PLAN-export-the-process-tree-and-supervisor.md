@@ -485,6 +485,83 @@ updated. The owner commits.
 Exit: no blocker; X18's re-run catches every plant; *(pass 3)* step 3b's three-host run exits 0; X20's runs exit 0; S11,
 S12, S13 checked; the tagged sha checked against the candidate (m11); the owner's word for the tag.
 
+### P5. `v1.39.1`: thread-aware liveness (L37, L38; 2026-12-22)
+
+**Needs.** The MADR `accepted` again with L37 and L38, this phase approved, the owner's word. `v1.39.0` tagged (met:
+`git tag --list 'v1.39*'` shows it).
+
+**Files.** `proctree/tree_linux.go` (`readStat` computes `ended` from one read; `listGroup` and `signalMember` use it; a test
+seam for the `/proc` root), `proctree/tree_windows.go` (`End`'s freeze, snapshot, per-member handles, bounded wait,
+`Survivors`); tests `proctree/ladder_0087_linux_test.go`, `proctree/group_unix_test.go` (the `EndGroup` leg), `proctree/fuzz_test.go`
+(seeds), `proctree/tree_test.go` (the `zmain` helper mode), `proctree/job_0087_windows_test.go`, `proctree/job_windows_test.go`;
+`CHANGELOG.md`; the release notes, `docs/reports/NNNN-REPORT-release-notes-v1-39-1.md`, its number from
+`python3 scripts/check_records.py --next` when written, with its row in `docs/README.md`. No exported name changes.
+*(Record pass 10, 2026-12-22:)* also `proctree/supervisor_linux.go` (`reapZombieChildren` on `ended`, M2) and its
+`TestSubreaperReapsAdoptedDuringTree`; `proctree/tree_windows.go`'s `Attach` (the `SYNCHRONIZE` handle kept, L41) and `End`
+(the buffer grown, `ListErr`, `NoHandle`, the `Attach` and released paths, L40, L41); the ladder's listing carrying unreadable
+pids to `ListErr` (L39). `Report` already has `NoHandle` and `ListErr` (`proctree/report.go:31`-`:32`), so still no exported
+name changes.
+
+**The deterministic fixture.** A helper mode, `zmain`: `init` locks the main goroutine to the main thread; the mode ignores
+SIGTERM, starts a goroutine locked to its own thread that holds the pipe, writes its pid, then ends the main thread alone with
+`syscall.RawSyscall(SYS_EXIT, 0, 0, 0)` (`exit`, not `exit_group`). `/proc/<pid>/stat` then reads `Z` with `num_threads` 2 or
+more for as long as the test wants. Each test reads that state before it goes on and fails, never skips, without it.
+
+**Steps.**
+
+1. Re-ground the cited lines at HEAD: `proctree/tree_linux.go:80`, `:121`, `:165`; `proctree/tree_windows.go:291`-`:320`;
+   `EndGroup`'s listing in `proctree/group_unix.go`. A cite that moved is corrected in the record first.
+2. L37: `readStat` reads field 20 from the same buffer as the state; `ended` replaces `zombie`; `TestProcessEndedRule`,
+   `FuzzReadStat` seeds, the `zmain` helper, `TestLadderZombieLeaderWithThreadsIsLive_0087`,
+   `TestEndGroupZombieLeaderWithThreadsIsLive`, `TestPerMemberSignalsZombieLeaderWithThreads`.
+3. L38: `End` on Windows as the row says; `TestJobEndWaitsForMembers_0087`, `TestJobFreezeRefusesLateChild`,
+   `TestWindowsMemberSurvivorNamed`; U4's and R92''s tests green again.
+   *(Record pass 10, 2026-12-22:)*
+   * L37 (M5, M2): `Z`/0 and `X`/0 in `TestProcessEndedRule`; `reapZombieChildren` on `ended`;
+     `TestSubreaperReapsAdoptedDuringTree/zmain_adopted`.
+   * L38 (M5): `TestJobEndWaitsBeyond64`.
+   * L39 (M1): only `ENOENT` or `ESRCH` means ended; the error cases in `TestProcessEndedRule`;
+     `TestLadderUnreadableMemberFailsSafe`.
+   * L40 (M3): `TestJobPidListGrows`, `TestJobEnumerationFailsSafe`, `TestJobMemberNoHandleNamed`.
+   * L41 (M4): `TestAttachEndWaitsForMembers`, which replaces `TestAttachEndTerminatesOnly`'s Windows leg;
+     `TestEndAfterReleaseWaitsLeaderOnly`. `TestEndAfterReleaseReaps` (X4b) stays green.
+4. Plants, each on a fresh scratch clone, each seen failing, logged with its row:
+
+   | Plant | Row | Change | Caught by | Host |
+   | :--- | :--- | :--- | :--- | :--- |
+   | PL-L37a | L37 | the `Z`-only rule restored in `readStat` | `TestLadderZombieLeaderWithThreadsIsLive_0087` | the Linux machine |
+   | PL-L37b | L37 | `num_threads` read from a second, separate read (`/proc/<pid>/status` `Threads:`) | `TestProcessEndedRule` | the Linux machine |
+   | PL-L37c | L37 | `signalMember` skips a `Z` main thread | `TestPerMemberSignalsZombieLeaderWithThreads` | the Linux machine |
+   | PL-L38a | L38 | `End` waits until the job's `ActiveProcesses` is 0 | `TestJobEndWaitsForMembers_0087` | the Windows laptop |
+   | PL-L38b | L38 | no freeze before the snapshot | `TestJobFreezeRefusesLateChild` | the Windows laptop |
+   | PL-L37d | L37 | `num_threads == 1` in place of `<= 1` (record pass 10, M5; gobble-cli's PL93b) | `TestProcessEndedRule` (`Z`/0, `X`/0) | the Linux machine |
+   | PL-L37e | L37 | `children` drops a child whose stat reads `Z` (M2) | `TestSubreaperReapsAdoptedDuringTree/zmain_adopted` | the Linux machine |
+   | PL-L38c | L38 | only the first batch of 64 handles waited (M5; PL97c) | `TestJobEndWaitsBeyond64` | the Windows laptop |
+   | PL-L38d | L38 | a member not signalled by `WaitDelay` left out of `Survivors` (M5; PL97d) | `TestWindowsMemberSurvivorNamed` | the Windows laptop |
+   | PL-L39a | L39 | any stat read error read as ended, as built (M1; PL98a) | `TestProcessEndedRule` (`EACCES`), `TestLadderUnreadableMemberFailsSafe` | the Linux machine |
+   | PL-L39b | L39 | a `readUID` failure drops the pid, as built (M1; PL98b) | `TestProcessEndedRule` (no `Uid:` line) | the Linux machine |
+   | PL-L40a | L40 | one pid-list query, `ERROR_MORE_DATA` ignored (M3; PL99a) | `TestJobPidListGrows` | the Windows laptop |
+   | PL-L40b | L40 | a failed freeze or list ignored (M3; PL99b) | `TestJobEnumerationFailsSafe` | the Windows laptop |
+   | PL-L40c | L40 | a member `OpenProcess` refuses dropped silently (M3; PL99c) | `TestJobMemberNoHandleNamed` | the Windows laptop |
+   | PL-L41a | L41 | an `Attach` tree's `End` waits for nothing, as built (M4; PL100a) | `TestAttachEndWaitsForMembers` | the Windows laptop |
+   | PL-L41b | L41 | `End` after `Release` freezes and lists (M4; PL100b) | `TestEndAfterReleaseWaitsLeaderOnly` | the Windows laptop |
+
+5. Gates: pre-add on the changed packages; `make api` shows no change to the exported API (a patch release); `make check-records`;
+   `make markdownlint`; the Linux tests and plants through `run-on-host --need linux --no-wsl` (`--race` with `-race`); the
+   Windows ones through `run-on-host --need windows`; the new Linux tests under `-race -count=50` with `GOMAXPROCS=2` on the
+   Linux machine and `TestJobEndWaitsForMembers_0087` with `-count=50` on the Windows laptop; before the push, P4's three-host
+   `-race` run once on the candidate (`run-on-host`, one host at a time).
+6. gobble-cli's consumer run against the candidate, as X20 runs it (a scratch clone's `go mod edit -replace`, no `go.work`):
+   its `internal/proctree`, `mcpclient` and `tool/builtin` tests green on this macOS machine and the Linux machine.
+7. The candidate docs commit; the owner pushes; CI is read. **The tag `v1.39.1` is the owner's**, on the owner's word in that
+   turn, after the m11 sha check of P4 step 7 against this phase's candidate. This PLAN does not tag.
+
+**Rows.** L37, L38 (and U4, R92' again) *(record pass 10: and L39, L40, L41, with U85, S20 and X4b again)*. **Exit.** No
+blocker; every row tested; PL-L37a to PL-L37c and PL-L38a, PL-L38b caught on their hosts *(record pass 10: and PL-L37d,
+PL-L37e, PL-L38c, PL-L38d, PL-L39a, PL-L39b, PL-L40a to PL-L40c, PL-L41a, PL-L41b; at gobble-cli's P3 also its PL13d, as
+PL-L37a)*; the race repeats green; `make api` unchanged; the consumer run green; the owner's tag. **Size.** ~~S~~ M *(record pass 10: sixteen plants and two more Windows
+paths)*.
+
 ## Rows and tests
 
 One line per row of the MADR's state table. A test appears on one line only.
@@ -591,6 +668,18 @@ The ten ported ladder tests of S3: `TestGroupSignalsBeforeReap_0087`, `TestLadde
 `TestLadderSeesZombieOnlyGroupAsEmpty_0087`, `TestLadderUnlistableGroupFailsSafe_0087`, `TestSurvivorOfSIGKILLReported_0087`,
 `TestStopAfterEndIsNoop_0087`, `TestSignalNeverAfterReap_0087`, `TestLinuxGroupSignalRefusedFallback_0087`,
 `TestEPERMPerMemberFallback_0087`, `TestNoteExitAttach_0087`.
+
+### P5's rows (2026-12-22)
+
+| Row | Tests | Plants | Host |
+| :--- | :--- | :--- | :--- |
+| L37 | `TestProcessEndedRule`, `FuzzReadStat` seeds, `TestLadderZombieLeaderWithThreadsIsLive_0087`, `TestEndGroupZombieLeaderWithThreadsIsLive`, `TestPerMemberSignalsZombieLeaderWithThreads` | PL-L37a, PL-L37b, PL-L37c | the Linux machine |
+| L38 | `TestJobEndWaitsForMembers_0087`, `TestJobFreezeRefusesLateChild`, `TestWindowsMemberSurvivorNamed` | PL-L38a, PL-L38b | the Windows laptop |
+| L37 *(record pass 10, M5, M2)* | `TestSubreaperReapsAdoptedDuringTree/zmain_adopted`; `TestProcessEndedRule`'s `Z`/0 and `X`/0 cases | PL-L37d, PL-L37e | the Linux machine |
+| L38 *(record pass 10, M5)* | `TestJobEndWaitsBeyond64`; PL-L38d is caught by `TestWindowsMemberSurvivorNamed`, above | PL-L38c, PL-L38d | the Windows laptop |
+| L39 | `TestLadderUnreadableMemberFailsSafe`; `TestProcessEndedRule`'s error cases | PL-L39a, PL-L39b | the Linux machine |
+| L40 | `TestJobPidListGrows`, `TestJobEnumerationFailsSafe`, `TestJobMemberNoHandleNamed` | PL-L40a, PL-L40b, PL-L40c | the Windows laptop |
+| L41 | `TestAttachEndWaitsForMembers`, `TestEndAfterReleaseWaitsLeaderOnly` | PL-L41a, PL-L41b | the Windows laptop |
 
 ## Verification
 
@@ -1543,3 +1632,39 @@ disclosure guard exit 0 (pass 2 and this pass's re-run below). All met on `ca8d5
 
 **Not done (the owner's).** The candidate docs commit; the push; reading CI; the `v1.39.0` tag with the m11 sha check.
 The PLAN stays `in-progress` and the release notes' heading stays `Unreleased` until then.
+
+### Record amendment, 2026-12-22 (L37, L38; records only, no phase ran)
+
+gobble-cli's CI run 51222947904 failed `TestMCPStopEndsTree_0087` on Linux; the cause, a `Z` main thread read as a process
+that has exited, is in this package too (`proctree/tree_linux.go:80`, `:121`, `:165` at `10a8056`). The owner ruled
+**"Thread-aware rule, SDK + gobble (Recommended)"**. The MADR gains L37 and L38 and returns to `proposed` until the owner accepts them after their review; this
+PLAN gains P5, the `v1.39.1` patch, whose tag is the owner's. The Windows freeze that L38 relies on was probed first on the
+Windows laptop: 500 trials, 0 failures, every start into the frozen job refused with `ERROR_NOT_ENOUGH_QUOTA` (1816); the MADR's
+section holds the numbers. Nothing staged.
+
+### Record pass 10, 2026-12-22 (records only; no phase ran)
+
+**Why.** The missing-case review of L37 and L38 found six gaps, M1 to M6. The owner ruled them in one prompt: M1 **"Live, and
+report it (Recommended)"**, M3 **"Fail safe and name them (Recommended)"**, M4 **"Members on Attach, leader after Release
+(Recommended)"**, and M2, M5, M6 and the darwin evidence **"Apply all four"**. The MADR's section "Owner rulings on the missing
+cases of L37 and L38, 2026-12-22" quotes them.
+
+**What changed.**
+
+* The MADR adds three rows: L39 (an unreadable member counts as live and sets `ListErr`), L40 (the Windows enumeration's
+  failures: the buffer grown, `ListErr` and a full `WaitDelay`, `NoHandle`) and L41 (an `Attach` tree's `End` waits on its
+  members; after `Release`, `End` waits on the leader only).
+* It puts dated notes on L37 (M2's `reapZombieChildren`, M5's `Z`/0 and `X`/0), L38 (more than 64 handles), U85, S20 and X4b.
+  It strikes the sentence saying `reapZombieChildren` "stands", and cites the reviewer's darwin probe.
+* This PLAN: P5 gains those rows' files, tests and eleven plants (PL-L37d, PL-L37e, PL-L38c, PL-L38d, PL-L39a, PL-L39b,
+  PL-L40a to PL-L40c, PL-L41a, PL-L41b); its size is now M. gobble-cli's PL13d arrives here at its P3 as PL-L37a.
+
+**Re-grounded at `10a8056`.** `proctree/tree_linux.go:79`-`:86` (the stat and `readUID` errors dropped), `:163`-`:165` (the
+re-check); `proctree/supervisor_linux.go:54`-`:65` (`reapZombieChildren`, the read at `:59`); `proctree/tree_windows.go:135`-`:152`
+(`assign`'s optional wait handle), `:242`-`:251` (`Attach`), `:291`-`:318` (`End`; the released check `:294`, S20's return
+`:301`); `proctree/report.go:31`-`:32` (`NoHandle`, `ListErr`).
+
+**Counts.** The MADR: 100 rows; 98 decided, 2 out of scope, 0 open. It stays `proposed` until the owner accepts it. P5 needs
+that and the owner's word.
+
+**Gates.** `make check-records markdownlint` on an rsync copy of the tree: in the builder's report. Nothing staged.
