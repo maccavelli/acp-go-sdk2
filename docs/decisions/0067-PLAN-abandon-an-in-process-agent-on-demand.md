@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: in-progress
 date: 2026-12-27
 associated-madr: "0067-MADR-abandon-an-in-process-agent-on-demand.md"
 ---
@@ -12,7 +12,8 @@ Associated MADR: [0067-MADR-abandon-an-in-process-agent-on-demand.md](0067-MADR-
 Phase 0 starts only when the owner approves this PLAN with `proceed`, `execute the plan` or `do phase N`. The tag in Phase 3
 needs the owner's word in that turn.)*
 
-*(2026-12-27: the owner approved this PLAN: "0067 in acp-go-sdk2 approved". Execution starts on the owner's `proceed`.)*
+*(2026-12-27: the owner approved this PLAN: "0067 in acp-go-sdk2 approved", then "build 0067 P0-P2". Status `in-progress` from
+Phase 0, pass 1, the same day.)*
 
 ## Goal
 
@@ -243,4 +244,47 @@ Exit: `v1.40.0` published; every release check exits 0.
 
 ## Execution record
 
-Nothing executed yet.
+### Phase 0, pass 1 (2026-12-27)
+
+Read-only re-ground at `6ecb823` (`git describe --tags`: `v1.39.1-1-g6ecb823`), by a mainstream-tier agent. No stop.
+
+1. **Tree and tags:** `git status --porcelain` empty at the start; newest `v1.*` tag `v1.39.1` (dated 2026-12-23); the only commit
+   since `a315363` is `6ecb823`, the 0067 records. `git diff --name-only a315363 HEAD -- agentproc` lists nothing: no behaviour
+   changed.
+2. **Citations, all confirmed at HEAD, none moved:** `agentproc.go` `:104-105`, `:214-217`, `:235-242` (`hurry` made at `:242`),
+   `:307-318`, `:398-404` (watcher's `select` on `conn.Done()`, `hurry`, the timer), `:410-416` (`monitor`), `:579-598`,
+   `:630-679`, `:704-737`; `inprocess.go` `:12-16`, `:35-36`, `:78-89`, `:139-168` (`awaitEnd`'s two `select`s at `:154-159` and
+   `:162-167`); `inprocess_test.go` `:144-189` (cleanup order at `:153-155`); `closecontext_test.go:222`
+   (`TestCloseContextHurriesTheSteps`, a child); `child_test.go:51` (`stubborn`); `cmd/generate/main_test.go:46`
+   (`TestGeneratedFilesUpToDate`).
+3. **gobble-cli (read-only, `2f61aa9`):** `go.mod:15` requires `v1.38.0`; `acpclient/conn.go:154` builds the `InProcess` with
+   `Grace: closeTimeout / 2`; `close_test.go:86-108` and its `:105` check as quoted; `export_test.go:9` `SetCloseTimeout` exists.
+   One note, added to the MADR's More Information: the `closeTimeout` context is made at `conn.go:203`, and `CloseContext` is
+   called at `:205`.
+4. **API and toolchain premises (Go 1.27.5, `go.mod`):** a `select` with several ready cases picks one at random (Go spec), so
+   the nested non-blocking re-read of `returned` in Phase 1's `awaitEnd` case is what A6 needs and `awaitEnd` cannot rely on case
+   order; `testing/synctest` is not used by the design or the tests; `sync.OnceFunc` and `t.Context()` (used by the existing
+   tests) exist. In the source: `hurryUp` is a `sync.Once` over `hurry` (`:679`); `exitedWithin` returns false at once on
+   `hurry` (`:732`), `stop` skips SIGTERM when `hurried()` (`:710`) and kills; `kill` closes `killed` (`inprocess.go:143`), which
+   moves `awaitEnd` to the second `select`; `monitor` runs `closeOnce.Do(p.stop)` on `conn.Done()` (`:414`), which A20 relies
+   on; `ClientSideConnection.Close` exists (`client_gen.go:66`). For a child, `Abandon` is `hurryUp` alone (A13): `WaitDelay` is
+   `grace/2` (`:238-240`), and the `stubborn` child dies to the kill, so `<-p.done` (`:713`) returns.
+5. **Tests absent:** `agentproc/abandonnow_test.go` does not exist; no `TestAbandon*`, `TestCloseContextKeepsTheAbandonmentGrace`,
+   `abandonNow`, `abandonOnce` or `Abandon` method exists anywhere in the module. The existing tests of A1, A9 and A14 named in
+   the map exist (`TestInProcessAbandon`, `TestInProcessKill`, `TestInProcessKillAtOnce`, `TestWaitErrorSaysTheCauseOnce`,
+   `TestTapDrainBoundedByGrace`, `TestOutputTapVerbatim`).
+6. **Plant mechanism:** `tools/plants.py` exists; its spec keys (`name`, `edits` with `file`/`old`/`new`, `pkg`, `run`, `want`,
+   optional `timeout`, `race`, `host`, `module`) cover every plant of the table; each `old` must occur once in its file, which
+   Phase 1 checks when it writes `plants-0067.json`. `Makefile` has `check-records`, `markdownlint`, `disclosure-check`, `api`
+   (`scripts/check_api.py`), `check-tools`, `pre-add-check` and `push-guard`; `tools/consumer.py`, `tools/consumer_probe.py`,
+   `tools/watch_ci.py`, `tools/release_body.py` and `tools/publication.py` exist.
+7. **Docs targets:** `CHANGELOG.md` `## Unreleased` holds `v1.39.1`'s two entries (`:5-19`), to move under
+   `## v1.39.1 — 2026-12-23` in Phase 1 as step 4 says; `README.md:1048-1060` is the in-process paragraph; `docs/architecture.md`
+   `:1264-1273` is the `InProcess` paragraph, which still names the old methods `wait` and `end` (now `awaitEnd` and `reap`):
+   Phase 1 step 5's edit to that paragraph corrects them as it adds `abandonNow`. `tools/README.md:40` is the consumer row ("so
+   `v1.36.0` or later"); `tools/consumer.py:243-263` start its `InProcess` agents.
+8. **Row coverage:** A13 and A20 are decided rows with a test in the map and a plant (PL-A13, PL-A20); the MADR has 20 rows, 18
+   decided, 2 out of scope, none open.
+
+Exit met: every cited line confirmed, one gobble-cli citation noted; no behaviour changed since `a315363`. Phase 1 awaits its own
+word.

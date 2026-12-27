@@ -244,3 +244,7 @@ The owner's rulings, each a row above, no row open:
   `0095-PLAN-wall-clock-free-tests.md` P4 step 12, which name this record as "the acp-go-sdk2 record, number to be assigned".
   This record's number is 0067.
 * **Line numbers** are `a315363`'s in this repository and `2f61aa9`'s in gobble-cli; the PLAN's Phase 0 re-grounds them.
+* **Re-grounded 2026-12-27 (Phase 0, pass 1), at `6ecb823`:** every cited line of `agentproc/agentproc.go`, `agentproc/inprocess.go`
+  and the two tests holds as written (`agentproc` is unchanged since `a315363`). One citation moved, in gobble-cli: the
+  `closeTimeout` context is made at `acpclient/conn.go:203` as cited, and `Process.CloseContext` is called at `:205`. No behaviour
+  changed.
