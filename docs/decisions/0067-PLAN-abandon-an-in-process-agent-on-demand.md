@@ -1,0 +1,246 @@
+---
+status: proposed
+date: 2026-12-27
+associated-madr: "0067-MADR-abandon-an-in-process-agent-on-demand.md"
+---
+
+# Implement 0067: let a caller end agentproc's abandonment grace on demand
+
+Associated MADR: [0067-MADR-abandon-an-in-process-agent-on-demand.md](0067-MADR-abandon-an-in-process-agent-on-demand.md)
+
+*(Status: `proposed`. The MADR is `accepted` (2026-12-27, no row open; A13, A20 and the A3 and A9 changes ruled that day).
+Phase 0 starts only when the owner approves this PLAN with `proceed`, `execute the plan` or `do phase N`. The tag in Phase 3
+needs the owner's word in that turn.)*
+
+*(2026-12-27: the owner approved this PLAN: "0067 in acp-go-sdk2 approved". Execution starts on the owner's `proceed`.)*
+
+## Goal
+
+Add `(*agentproc.Process).Abandon()`, seam S5 of gobble-cli's `0095-MADR-wall-clock-free-tests.md` (rows R19, R30), with a
+clock-free test for every decided row of the MADR's state table, and release it as `v1.40.0`, so gobble's 0095 P4 step 12 can
+bump its pin and drop the last elapsed-time check in `acpclient/close_test.go`.
+
+## Scope
+
+In scope:
+
+* `agentproc/agentproc.go`: the `Process` fields `abandonNow chan struct{}` and `abandonOnce sync.Once`, made in `Command.Start`
+  beside `hurry` (`:242`); the method `Abandon`; the doc comments of `Kill` (`:651-661`) and `Process` where they speak of the
+  abandonment's grace.
+* `agentproc/inprocess.go`: `abandonNow` made in `InProcess.Start` (`:89`) and handed to `inProcessAgent` (`:85-88`);
+  `awaitEnd`'s second `select` (`:162-167`) gains the case; the doc comments of `InProcess` (`:35-36`) and `ErrAbandoned`
+  (`:12-16`).
+* A new test file, `agentproc/abandonnow_test.go`, holding every new test the MADR names.
+* Docs in the same phase (the fleet ruling "Docs kept current", 2026-11-14): `README.md`'s in-process paragraph (`:1048-1060`),
+  `docs/architecture.md`'s `InProcess` paragraph (`:1264-1273`), `CHANGELOG.md`, and `tools/consumer.py` with its row in
+  `tools/README.md` (the consumer check of the release names the new method).
+* The release: `CHANGELOG.md`'s headings, the release-notes report, the release checks.
+* `docs/README.md`: this pair's rows and the release notes' row.
+
+Out of scope:
+
+* Any existing test's body, grace or bound: A1, A9 and A14's existing tests are the pins and stay as they are. Converting
+  `agentproc`'s `within`-bounded tests to clock-free ones is not S5's work.
+* `remote`'s abandonment (A18), the generator and the schema (A15), gobble-cli's files (its 0095 P4 step 12 does that work).
+* Renaming the unexported `(*Process).abandon` (`agentproc.go:307-318`).
+
+## Row-to-test map
+
+One test per decided row; a test named for two rows asserts both. "Existing" tests are not edited.
+
+| Row | Test | File | Kind |
+| :--- | :--- | :--- | :--- |
+| A1 | `TestInProcessAbandon`, `TestInProcessKill`, `TestInProcessKillAtOnce`, `TestWaitErrorSaysTheCauseOnce` | `agentproc/inprocess_test.go` | existing |
+| A2, A8 | `TestAbandonEndsTheGrace` (cases: `Grace` `time.Hour`; `Grace` `time.Duration(math.MaxInt64)`) | `agentproc/abandonnow_test.go` | new |
+| A3 | `TestAbandonDuringClose` (subtests `step1`; `step2`, where `Serve` has seen `ErrTerminated` before `Abandon`) | `agentproc/abandonnow_test.go` | new |
+| A4 | `TestAbandonDuringKill` | `agentproc/abandonnow_test.go` | new |
+| A5 | `TestAbandonAfterTheEnd` | `agentproc/abandonnow_test.go` | new |
+| A6 | `TestAbandonRacingServeReturn` (50 rounds in the test) | `agentproc/abandonnow_test.go` | new |
+| A7 | `TestAbandonGraceDefault` (cases: 0, -1) | `agentproc/abandonnow_test.go` | new |
+| A9 | `TestInProcessKillAtOnce`; `TestCloseContextKeepsTheAbandonmentGrace` (after `Kill` and after `CloseContext` with a cancelled context, a white-box non-blocking receive on `p.abandonNow` fails if it is closed) | `inprocess_test.go`; `abandonnow_test.go` | existing; new |
+| A10 | `TestAbandonWithCloseContext` | `agentproc/abandonnow_test.go` | new |
+| A11 | `TestAbandonConcurrent` | `agentproc/abandonnow_test.go` | new |
+| A12 | `TestAbandonAloneStopsNothing` | `agentproc/abandonnow_test.go` | new |
+| A13 | `TestAbandonChildHurriesAsKill` (a `stubborn` child, `Grace` an hour, `Abandon`, `Close`: `ErrKilled`, no `ErrAbandoned`, no `ErrTerminated`) | `agentproc/abandonnow_test.go` | new |
+| A20 | `TestAbandonThenConnectionEnds` (`Grace` an hour, a stuck `Serve`, `Abandon`, `conn.Close`: `ErrKilled` and `ErrAbandoned` at once) | `agentproc/abandonnow_test.go` | new |
+| A14 | `TestTapDrainBoundedByGrace`, `TestOutputTapVerbatim` | `agentproc/tap_test.go` | existing |
+| A15 | `TestGeneratedFilesUpToDate`; `git diff --name-only` lists no `*_gen.go`, nothing under `schema/` or `cmd/generate/` | `cmd/generate/main_test.go` | existing; gate |
+| A16 | `make api`: 0 incompatible, 1 compatible, `(*Process).Abandon` in `agentproc` | - | gate |
+| A17 | the consumer probe (Phase 2) | scratch clone of gobble-cli | probe |
+
+**Rules for every new test.** No `within`, no `time.Since`, no `time.After` that decides an outcome, no sleep. Each test calls
+the method under test directly and asserts on its error with `errors.Is`; a wait for the code's own event is a channel the
+test's `Serve` closes. Every `Grace` is `time.Hour` (or A8's maximum) unless the row is about the grace's value (A7), so a broken
+seam hangs. The hang guard is `go test -timeout`, set explicitly in every gate command. Each stuck `Serve` is released in
+`t.Cleanup`, registered after `startInProcess`'s, as `TestInProcessAbandon` does (`inprocess_test.go:153-155`), so no goroutine
+outlives the package's tests and `leak_test.go` stays green.
+
+## Plants
+
+Each plant is one product edit in a scratch copy through `python3 tools/plants.py <scratch>/0067/plants-0067.json`, never in
+the tree. A hang plant sets `"timeout": "60s"` and wants `panic: test timed out`, and the dump must name the test. Plants run on
+this Mac through `run-heavy` (one heavy run).
+
+| Plant | The edit | Caught by | Want |
+| :--- | :--- | :--- | :--- |
+| PL-A2 | `awaitEnd` has no `abandonNow` case | `TestAbandonEndsTheGrace`, `TestAbandonDuringClose`, `TestAbandonDuringKill`, `TestAbandonWithCloseContext` | `panic: test timed out` naming each |
+| PL-A3 | `Abandon` closes `abandonNow` and does not call `hurryUp` | `TestAbandonDuringClose`, `TestAbandonEndsTheGrace` | `panic: test timed out` (step 1 waits the hour) |
+| PL-A5 | `Abandon` writes `ErrAbandoned` into the agent's result itself, over a returned `Serve`'s | `TestAbandonAfterTheEnd` | the test's message naming `Serve`'s error |
+| PL-A6 | as PL-A2, run against `TestAbandonRacingServeReturn` | `TestAbandonRacingServeReturn` | `panic: test timed out` or its contract message |
+| PL-A7 | a zero or negative `Grace` resolves to 0 instead of `defaultGrace` | `TestAbandonGraceDefault` | its message naming the resolved grace |
+| PL-A9 | `hurryUp` closes `abandonNow` too | `TestCloseContextKeepsTheAbandonmentGrace` (its white-box receive, deterministic), `TestInProcessKillAtOnce` (may pass by chance) | the receive's message that `abandonNow` is closed, in every run; one run suffices, no repeat rule |
+| PL-A11 | `abandonNow` closed without `abandonOnce` | `TestAbandonConcurrent` | `close of closed channel` |
+| PL-A12 | `Abandon` runs `p.closeOnce.Do(p.stop)` | `TestAbandonAloneStopsNothing` | its message naming `ErrKilled` |
+| PL-A3b | `awaitEnd` or `stop` ignores an `Abandon` made after `ErrTerminated` (`Abandon` skips `hurryUp`) | `TestAbandonDuringClose/step2` | `panic: test timed out` naming the subtest |
+| PL-A13 | `Abandon` on a child does not hurry | `TestAbandonChildHurriesAsKill` | `panic: test timed out` |
+| PL-A20 | `monitor`'s `stop` after an `Abandon` is not hurried (the grace waited) | `TestAbandonThenConnectionEnds` | `panic: test timed out` naming it |
+| PL-A17 | `Abandon` is an empty method | gobble's rewritten `TestCloseAbandonsAStuckAgent` in the probe | `panic: test timed out` naming it |
+
+## Gates
+
+Light gates run on this Mac. Heavy runs go through the host queue: `run-on-host` lets `pick-host` choose one free host for a
+phase gate; `run-heavy` keeps the darwin-run steps on this Mac. One heavy run per host at a time; never WSL.
+
+* **G1, records:** `make check-records`, `make markdownlint`, `make disclosure-check`.
+* **G2, pre-add:** `~/.agents/skills/available-dev-hosts/scripts/run-on-host --need linux --no-wsl --race -- make pre-add-check
+  FILES="agentproc/agentproc.go agentproc/inprocess.go agentproc/abandonnow_test.go README.md docs/architecture.md CHANGELOG.md
+  tools/consumer.py tools/README.md"` (it runs `gofmt`, `golangci-lint`
+  for the host and Windows, `go vet`, `go test -race -shuffle=on` over both modules, `go mod tidy -diff` and `govulncheck`).
+* **G3, the changed package:** `run-on-host --need any --no-wsl -- go test -count=1 -timeout 900s ./agentproc/`.
+* **G4, the repeat-race rule:** `~/.agents/skills/available-dev-hosts/scripts/run-heavy -- env GOMAXPROCS=2 go test -race
+  -count=50 -timeout 1800s -run '^(TestAbandon|TestCloseContextKeepsTheAbandonmentGrace)' ./agentproc/` on this Mac before the
+  phase commit; the Linux run of the same command is in Phase 3's pre-push run.
+* **G5, plants:** `run-heavy -- python3 tools/plants.py <scratch>/0067/plants-0067.json`; every plant caught as the table says.
+* **G6, API:** `make api` (needs the tags): 0 incompatible, exactly 1 compatible.
+* **G7, tools:** `make check-tools` and `python3 tools/consumer_probe.py`, for the `tools/consumer.py` change.
+* **G8, generated code:** `git diff --name-only` lists no `*_gen.go` and nothing under `schema/` or `cmd/generate/`.
+
+A phase passes on: no blocker, every decided row's test passing, every plant caught.
+
+## Implementation Steps
+
+### Phase 0. Re-ground (read-only)
+
+1. `git status --porcelain` is empty, or holds only files this PLAN does not touch; `git describe --tags` is `v1.39.1` or
+   `v1.39.1-N-g...`; `git tag --sort=-v:refname --list 'v1.*'` shows `v1.39.1` newest. If a newer tag exists, the release
+   version is re-derived from `make api` against it and this PLAN is amended.
+2. Re-read every line the MADR cites at HEAD: `agentproc/agentproc.go` `:104-105`, `:214-217`, `:235-242`, `:307-318`, `:398-404`,
+   `:579-598`, `:630-679`, `:704-737`; `agentproc/inprocess.go` `:12-16`, `:35-36`, `:78-89`, `:139-168`;
+   `agentproc/inprocess_test.go` `:144-189`; `agentproc/closecontext_test.go:222`. A moved line is corrected in the MADR by a
+   dated note; a changed behaviour stops the phase for the owner.
+3. In gobble-cli, read-only: `go.mod` still requires `v1.38.0` or `v1.39.x`; `acpclient/conn.go:154` and `:203` and
+   `acpclient/close_test.go:86-108` as the MADR quotes them. A change there is reported to the coordinator, not fixed here.
+4. `CHANGELOG.md`: `## Unreleased` holds `v1.39.1`'s two entries (the tag came before its heading, as `v1.39.0`'s did; 0064-PLAN's
+   P5 entry). Phase 1 moves them under `## v1.39.1 — 2026-12-23`, the tag's date, with the link to
+   [0066-REPORT-release-notes-v1-39-1.md](../reports/0066-REPORT-release-notes-v1-39-1.md), as 0064's P5 did for `v1.39.0`.
+5. Confirm A13 and A20 are decided rows of the MADR, with this PLAN's map and plants for them (the rulings of 2026-12-27).
+
+Exit: every cited line confirmed or corrected by a dated note; no behaviour changed since `a315363`.
+
+### Phase 1. The seam, its tests and its docs
+
+1. `agentproc/agentproc.go`: add `abandonNow chan struct{}` and `abandonOnce sync.Once` to `Process`, beside `hurry`, each
+   with a comment; make `abandonNow` where `Command.Start` makes `hurry` (`:242`). Add:
+
+   ```go
+   // Abandon gives up waiting on the agent ... (doc as the MADR's "What Abandon does")
+   func (p *Process) Abandon() {
+       p.abandonOnce.Do(func() { close(p.abandonNow) })
+       p.hurryUp()
+   }
+   ```
+
+   The doc comment says: the steps of `Close` and `Kill`, in progress or to come, wait no more, as under `Kill`; an
+   `InProcess` agent's `Serve` that has not returned once killed is abandoned at once, `ErrAbandoned`; a `Serve` that has
+   already returned keeps its error; `Abandon` starts no stop and returns nothing, and `Close`, `Kill` or their `Context` forms
+   stop the agent (a connection's end after `Abandon` kills at once, A20); for a child it is `Kill`'s hurry alone (A13); it is
+   not `Start`'s internal give-up.
+2. `agentproc/inprocess.go`: make `abandonNow` in `InProcess.Start` and pass the same channel to `inProcessAgent` (a field
+   `abandonNow <-chan struct{}`). In `awaitEnd`'s second `select`, add:
+
+   ```go
+   case <-g.abandonNow:
+       select {
+       case <-g.returned:
+           g.result = g.err
+       default:
+           g.result = ErrAbandoned
+       }
+   ```
+
+   The first `select` (`:154-159`) is unchanged: before the kill, `Abandon` ends nothing (A12).
+3. Doc comments: `InProcess`'s last step (`:35-36`: "the abandonment's grace excepted, which only Abandon cuts short"),
+   `Kill`'s (`:659-661`), `ErrAbandoned`'s (`:12-16`).
+4. `agentproc/abandonnow_test.go`: the new tests of the map, under the rules above, including A13's, A20's, A3's `step2` and
+   A9's white-box receives on `abandonNow` (the file is `package agentproc`).
+5. Docs: `README.md`'s in-process paragraph gains one sentence on `Abandon`; `docs/architecture.md`'s `InProcess` paragraph
+   says what `abandonNow` does in `awaitEnd`; `CHANGELOG.md` per Phase 0 step 4, then under `## Unreleased` an "**Added**,
+   `agentproc`: `Process.Abandon` ..." entry linking this pair's MADR from the changelog (its path from there is
+   `docs/decisions/0067-MADR-abandon-an-in-process-agent-on-demand.md`), citing rows A1 to A17, and ending "`make api` against
+   `v1.39.1`: 0 incompatible, 1 compatible."
+6. `tools/consumer.py`: its program also starts an `InProcess` agent whose `Serve` ignores every step, under a `Grace` of an
+   hour, calls `Abandon`, then `Close`, and checks `errors.Is(err, agentproc.ErrAbandoned)`; its row in `tools/README.md` names
+   `Process.Abandon` and raises the "or later" version to `v1.40.0`.
+7. Gates G1, G2, G3, G4, G5, G6, G7, G8. Record each command, its host, its exit code and its log path in the execution record.
+8. Stage by path from `git status --porcelain`; the coordinator commits with the owner's word.
+
+Exit: no blocker; every decided row's test passing; every plant of the table caught; `make api` 0 incompatible, 1 compatible.
+
+### Phase 2. The consumer probe (scratch only)
+
+1. Clone gobble-cli into a scratch directory at its `HEAD`; add `replace github.com/maccavelli/acp-go-sdk2 => <this tree>` to the
+   clone's `go.mod`. Nothing is written to gobble-cli's own tree.
+2. In the clone, add the test-only hook to `acpclient/export_test.go` and rewrite `TestCloseAbandonsAStuckAgent` as the MADR's
+   "How gobble uses it" says: `closeTimeout` an hour, the hook, `Close`, `errors.Is(err, agentproc.ErrAbandoned)`, no elapsed
+   check.
+3. `go test -count=1 -timeout 120s -run '^TestCloseAbandonsAStuckAgent$' ./acpclient/` in the clone passes; with PL-A17 applied
+   to a scratch copy of this tree and the `replace` pointed at it, the same command fails with `panic: test timed out` naming the
+   test.
+4. Record both outputs. The clone's diff goes to the coordinator as input to gobble's 0095 P4 step 12, and the scratch clone is
+   removed.
+
+Exit: A17 confirmed both ways.
+
+### Phase 3. Release `v1.40.0`
+
+1. **Pre-push host run** (the fleet ruling of 2026-12-20: once, over everything outgoing): the module's race suite on this Mac
+   through `run-heavy`, on the Linux machine through `run-on-host --need linux --no-wsl --race`, and on the native Windows laptop
+   through `run-on-host --need windows`, each `go test -race -shuffle=on -timeout 3600s ./...` in both modules; G4's command on
+   the Linux machine. Every result recorded with its host.
+2. The release notes: `docs/reports/NNNN-REPORT-release-notes-v1-40-0.md`, its number from
+   `python3 scripts/check_records.py --next` when written, with its row in `docs/README.md`: the addition, the default unchanged,
+   `make api`'s output on the release commit against `v1.39.1` quoted, no wire change, and its "Release text" section.
+3. `CHANGELOG.md`: `## Unreleased` becomes `## v1.40.0 — <the release commit's date>` with the release notes' link
+   (`RELEASING.md`, "Release notes and the API").
+4. `make api` on the release commit exits 0 with 0 incompatible and 1 compatible; `make push-guard` over the outgoing commits.
+5. The owner pushes. `python3 tools/watch_ci.py <REV>` exits 0, with the macOS jobs run and passed. If a macOS job has no
+   runner, it is re-run, staggered, and the tag waits.
+6. **The tag is the owner's word, in that turn:** `git tag -a v1.40.0 -m v1.40.0`, pushed by the owner.
+7. After the tag: `python3 tools/release_body.py v1.40.0 <REV>`, the GitHub release from that body,
+   `python3 tools/publication.py v1.40.0 <REV> <BODY>` and `python3 tools/consumer.py v1.40.0`, each exit 0.
+8. Tell the coordinator that `v1.40.0` is published, for gobble's 0095 P4 step 12, with Phase 2's probe diff.
+
+Exit: `v1.40.0` published; every release check exits 0.
+
+## Verification
+
+* Every decided row of the MADR has its test passing, as the map lists, and A1, A9 and A14's existing tests unchanged.
+* Every plant caught as its row says, PL-A9 by its white-box receive in one run.
+* G4 green on this Mac before the phase commit and on the Linux machine before the push.
+* `make api`: 0 incompatible, 1 compatible, at Phase 1 and on the release commit.
+* Phase 2's probe: the rewritten gobble test passing, and hanging under PL-A17.
+
+## Rollout and Rollback
+
+* **Before the tag:** revert the phase commit(s); nothing is published, and gobble still requires its older version.
+* **After the tag:** a published version is never moved or deleted. A defect in `Abandon` is fixed forward in `v1.40.1`. If the
+  method itself must go, that is an incompatible change, which needs its own record and a listed break in
+  `scripts/api_breaks.json` (0059-MADR D11) or a retraction by a record, as
+  [0020-MADR-retract-accidental-v1-tag.md](0020-MADR-retract-accidental-v1-tag.md) did. A program that never calls `Abandon` is
+  unaffected either way (A1).
+* **gobble:** its pin bump is its own commit (0095 P4 step 12); reverting it restores its `v1.38.0` requirement and the old
+  elapsed-time test.
+
+## Execution record
+
+Nothing executed yet.
