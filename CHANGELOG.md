@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v1.40.0 — 2026-12-27
+
+Release notes: [0068-REPORT-release-notes-v1-40-0.md](docs/reports/0068-REPORT-release-notes-v1-40-0.md).
+
 - **Added**, `agentproc`: `Process.Abandon`, which gives up waiting on the agent. `Close`'s and `Kill`'s steps, in
   progress or to come, wait no more, send no SIGTERM, and kill, as under `Kill`; for an `InProcess` agent it also ends
   the abandonment's grace, so a `Serve` that has not returned once killed is abandoned at once, with `ErrKilled` and

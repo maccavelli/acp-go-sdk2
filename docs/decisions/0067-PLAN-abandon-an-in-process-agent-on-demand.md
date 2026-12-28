@@ -498,3 +498,21 @@ this tree changed but this entry and the README row; gobble-cli's own tree was n
 
 Exit: A17 confirmed both ways. Phase 2 is complete; Phase 3 (the three-host run and the release) is separate, and its tag needs
 the owner's word in that turn. The scratch clone remains at the path above until the coordinator has taken the diff.
+
+### Phase 3, pass 1 (2026-12-27)
+
+On the owner's word "Phase 3 and tag v1.40.0 when CI passes", at `2e9f7fa`, by a standard-tier agent, each run from a scratch
+clone of that commit (`git clone --no-local`). Nothing was pushed or tagged.
+
+1. **The pre-push host run**, `go test -race -shuffle=on -timeout 3600s ./...` in the root module and in `cmd/generate`:
+   * Native Windows (a Windows laptop, `run-on-host --host`): exit 0, 19 packages `ok`.
+   * macOS (this Mac, `run-heavy`): exit 0, 19 packages `ok`. The first attempt was refused with exit 75 (41.1 GiB free under
+     a 46.3 GiB floor, nothing run); it was run again after the coordinator freed the disk.
+   * Linux (the Linux host, `run-on-host --need linux --no-wsl --race`): exit 0, both modules `ok`, then G4's repeat
+     (`GOMAXPROCS=2 go test -race -count=50 -run '^(TestAbandon|TestCloseContextKeepsTheAbandonmentGrace)' ./agentproc/`)
+     `ok`. The job waited about 3 h in the host's queue.
+2. **Release prep:** `CHANGELOG.md`'s `Unreleased` entry moved under `## v1.40.0 — 2026-12-27`;
+   `0068-REPORT-release-notes-v1-40-0.md` and its `docs/README.md` row. `make api` against `v1.39.1`: exit 0, 0 incompatible,
+   1 compatible. `make check-records`, `make markdownlint`, `make disclosure-check`: exit 0.
+
+Exit: the three-host run is green. The owner's push, macOS CI and the tag (step 5 onward) remain.
