@@ -466,3 +466,35 @@ and 2 in the tree, by a standard-tier agent, on the review's three findings. Eve
 
 Exit: no blocker; every decided row's test passing; all eleven plants caught; `make api` 0 incompatible, 1 compatible. Phase 1
 is ready for the coordinator to stage and commit with the owner's word. Phase 2 has not started.
+
+### Phase 2, pass 1 (2026-12-27)
+
+On the owner's word "build 0067 P0-P2", at `6154582` (Phase 1 committed, review APPROVE), by a standard-tier agent. Nothing in
+this tree changed but this entry and the README row; gobble-cli's own tree was not touched, and nothing was staged or committed.
+
+1. **The clone:** gobble-cli at `0ccc5c5`, cloned into the pass's scratch directory (`sdk2-0067/p2/gobble`), with
+   `replace github.com/maccavelli/acp-go-sdk2 => <this tree>` added to the clone's `go.mod` only. It builds with no `go.sum`
+   change.
+2. **The test, as written:** `acpclient/export_test.go` gains `AbandonAgent(c *Conn)`, calling `c.proc.Abandon()`, beside
+   `SetCloseTimeout`. `TestCloseAbandonsAStuckAgent` (`acpclient/close_test.go`) calls `SetCloseTimeout(t, time.Hour)`, starts
+   the stuck agent, calls `acpclient.AbandonAgent(c)`, calls `Close`, and asserts `errors.Is(err, agentproc.ErrAbandoned)`; the
+   `time.Now()` and elapsed check are gone. No product file of the clone changed. The diff is `sdk2-0067/p2/gobble-p4-step12.diff`
+   (39 lines), the input to gobble's 0095 P4 step 12.
+3. **Pass (A17):** `go test -count=1 -timeout 120s -v -run '^TestCloseAbandonsAStuckAgent$' ./acpclient/` in the clone: exit 0,
+   `--- PASS: TestCloseAbandonsAStuckAgent (0.00s)` (`p2/pass.log`). Light, single package, run on this macOS machine.
+4. **Plant PL-A17:** a scratch copy of this tree (no `.git`) with `Abandon`'s body emptied, the clone's `replace` pointed at
+   it, the same command with `-timeout 60s`: exit 1, `panic: test timed out after 1m0s`, the dump naming
+   `TestCloseAbandonsAStuckAgent` (blocked in the test's `Close`) (`p2/plant.log`). The `replace` was then pointed back at this tree.
+5. **Records of gobble's 0095 that do not match what the probe needed** (none blocks; for the coordinator):
+   * R19 and P4 step 12.1 say the bound is "set to an hour" and the agent's grace is then an hour; in gobble `Grace` is
+     `closeTimeout / 2` (`acpclient/conn.go:154`), so 30 minutes. `Abandon` ends it either way, and the test passes; the wording
+     "Grace an hour" belongs to 0067's own tests, not gobble's.
+   * The hook's name is not given ("a test-only function beside `SetCloseTimeout`"); the probe used `AbandonAgent(c *Conn)`.
+   * The test's doc comment still says Close abandons "within its bound (0035-MADR D12)"; with no bound asserted it should say
+     Close abandons the agent once told to. P4 step 12 does not list that edit.
+   * Step 12.1's `go get ...@v1.40.0` cannot be tried before the tag; the probe used `replace`, and builds without a `go.sum` edit.
+
+**Checks:** `make check-records`, `make markdownlint`, `make disclosure-check` (results in the hand-back).
+
+Exit: A17 confirmed both ways. Phase 2 is complete; Phase 3 (the three-host run and the release) is separate, and its tag needs
+the owner's word in that turn. The scratch clone remains at the path above until the coordinator has taken the diff.
