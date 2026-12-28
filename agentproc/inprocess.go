@@ -11,9 +11,10 @@ import (
 
 // ErrAbandoned is joined to Wait's error, with ErrKilled, when an InProcess
 // agent's Serve has not returned within the grace after its context was
-// cancelled and its pipes closed. Its goroutine is left running, since Go
-// cannot stop a goroutine; the agent's code holds it
-// (0042-MADR-in-process-agent-runner.md, item 1, A4).
+// cancelled and its pipes closed, or, after Process.Abandon, at once once
+// they are. Its goroutine is left running, since Go cannot stop a goroutine;
+// the agent's code holds it (0042-MADR-in-process-agent-runner.md, item 1,
+// A4; 0067-MADR-abandon-an-in-process-agent-on-demand.md).
 var ErrAbandoned = errors.New("agentproc: in-process agent abandoned")
 
 // InProcess is an agent written in Go to run in this process: its Serve runs
@@ -33,7 +34,7 @@ var ErrAbandoned = errors.New("agentproc: in-process agent abandoned")
 //     io.ErrClosedPipe; a Serve that still has not returned within the grace
 //     is abandoned, and Wait's error has ErrKilled and ErrAbandoned joined;
 //   - Kill runs the steps without their waits, the abandonment's grace
-//     excepted.
+//     excepted, which only Process.Abandon cuts short.
 //
 // A panic in Serve is not recovered: it ends the program, as a panic on any
 // goroutine does. A client that needs to survive its agent's faults runs the
@@ -82,11 +83,12 @@ func (a *InProcess) Start(client acp.Client) (*Process, error) {
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
 	ctx, cancel := context.WithCancelCause(context.Background())
+	abandonNow := make(chan struct{})
 	ag := &inProcessAgent{
 		cancel: cancel, inR: inR, inW: inW, outW: outW, grace: grace,
-		returned: make(chan struct{}), killed: make(chan struct{}), ended: make(chan struct{}),
+		returned: make(chan struct{}), killed: make(chan struct{}), ended: make(chan struct{}), abandonNow: abandonNow,
 	}
-	p := &Process{agent: ag, grace: grace, done: make(chan struct{}), hurry: make(chan struct{})}
+	p := &Process{agent: ag, grace: grace, done: make(chan struct{}), hurry: make(chan struct{}), abandonNow: abandonNow}
 	in, out, inTap, outTap := streams(inW, outR, a.InputTap, a.OutputTap, a.readHook)
 	p.inTap, p.outTap = inTap, outTap
 	p.conn = acp.NewClientSideConnection(client, in, out, a.ConnectionOptions...)
@@ -110,6 +112,10 @@ type inProcessAgent struct {
 	returned chan struct{} // closed when Serve has returned, err set
 	err      error         // what Serve returned
 	killed   chan struct{} // closed by kill, which starts the abandonment's grace
+
+	// abandonNow is the Process's, closed by Process.Abandon: it ends the
+	// abandonment's grace at once.
+	abandonNow <-chan struct{}
 
 	ended  chan struct{} // closed by awaitEnd once Serve has returned or been abandoned, result set
 	result error         // Serve's error, or ErrAbandoned
@@ -145,8 +151,9 @@ func (g *inProcessAgent) kill() error {
 }
 
 // awaitEnd waits until Serve has returned, and records its error; after
-// kill, it waits up to the grace more, and records ErrAbandoned if Serve has
-// not returned by then. It then closes ended, which is the agent's exit
+// kill, it waits up to the grace more, or until Process.Abandon, and records
+// ErrAbandoned if Serve has not returned by then. Before kill, Abandon ends
+// nothing. It then closes ended, which is the agent's exit
 // (0064-MADR-export-the-process-tree-and-supervisor.md, X1: Serve's end is
 // both its exit and its reap).
 func (g *inProcessAgent) awaitEnd() {
@@ -162,6 +169,16 @@ func (g *inProcessAgent) awaitEnd() {
 	select {
 	case <-g.returned:
 		g.result = g.err
+	case <-g.abandonNow:
+		// A select picks among ready cases at random: a Serve that has
+		// already returned keeps its error
+		// (0067-MADR-abandon-an-in-process-agent-on-demand.md, A6).
+		select {
+		case <-g.returned:
+			g.result = g.err
+		default:
+			g.result = ErrAbandoned
+		}
 	case <-t.C:
 		g.result = ErrAbandoned
 	}

@@ -703,8 +703,8 @@ class HelpersTest(Temp):
                        "acp.SystemPromptModeOverride", "*acp.CapabilityError", "pair.Client.Negotiated()",
                        "n.AllowsValue(acp.AgentMethodSessionNew,", "len(agent.got) != 0"):
             self.assertIn(needle, consumer.TEST)
-        self.assertIn("VERSION is v1.36.0 or later", consumer.__doc__)
-        self.assertNotIn("v1.35.0 or later", consumer.__doc__)
+        self.assertIn("VERSION is v1.40.0 or later", consumer.__doc__)
+        self.assertNotIn("v1.36.0 or later", consumer.__doc__)
 
     def test_consumer_go_mod(self) -> None:
         import consumer

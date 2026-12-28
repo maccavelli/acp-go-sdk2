@@ -165,7 +165,7 @@ bump's record, with what `unstable` gained and lost
    - `consumer.py` builds a fresh module at the `go` line's version that runs
      `go get vX.Y.Z` from the proxy with the checksum database on, then builds,
      runs and tests a program that uses the release. It exits 0 when everything
-     is as required. `vX.Y.Z` must be `v1.36.0` or later.
+     is as required. `vX.Y.Z` must be `v1.40.0` or later.
 
    `watch_ci.py` and `publication.py` read GitHub through `gh`.
 

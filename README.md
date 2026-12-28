@@ -1054,7 +1054,10 @@ goroutine: the first closes `Serve`'s input; the second cancels its context
 with `agentproc.ErrTerminated`; the third cancels it with `agentproc.ErrKilled`
 and closes its pipes. A `Serve` that still runs a grace later is abandoned, and
 `Wait`'s error holds `agentproc.ErrAbandoned`, since Go cannot stop a
-goroutine. A `Serve` that returns its context's cause, as `acp.ServeAgent`
+goroutine. `Process.Abandon()` cuts that grace short: a `Serve` that has not
+returned once killed is abandoned at once, and `Close`'s steps, as under
+`Kill`, wait no more ([0067-MADR-abandon-an-in-process-agent-on-demand.md](docs/decisions/0067-MADR-abandon-an-in-process-agent-on-demand.md)).
+A `Serve` that returns its context's cause, as `acp.ServeAgent`
 does, already says how it was stopped, and `Wait` returns its error as it is,
 rather than join the sentinel a second time. A panic in `Serve` is not recovered: an agent that must not take
 its client down with it runs as a child (`ExampleInProcess`; 0042, item 1).

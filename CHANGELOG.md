@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Added**, `agentproc`: `Process.Abandon`, which gives up waiting on the agent. `Close`'s and `Kill`'s steps, in
+  progress or to come, wait no more, send no SIGTERM, and kill, as under `Kill`; for an `InProcess` agent it also ends
+  the abandonment's grace, so a `Serve` that has not returned once killed is abandoned at once, with `ErrKilled` and
+  `ErrAbandoned` joined, while a `Serve` that has already returned keeps its own error. `Abandon` starts no stop: `Close`,
+  `Kill` or their `Context` forms stop the agent, and a connection's end after it kills at once. For a child agent it
+  is `Kill`'s hurry alone. A program that never calls it behaves as before, `Kill`'s abandonment grace included
+  ([0067-MADR](docs/decisions/0067-MADR-abandon-an-in-process-agent-on-demand.md), A1 to A17 and A20). `make api` against
+  `v1.39.1`: 0 incompatible, 1 compatible.
+
+## v1.39.1 — 2026-12-23
+
+Release notes: [0066-REPORT-release-notes-v1-39-1.md](docs/reports/0066-REPORT-release-notes-v1-39-1.md).
+
 - **Fixed**, `proctree` on Linux: a process whose main thread has exited while its other threads run (its
   `/proc/<pid>/stat` state `Z`, `num_threads` above 1) is live, not ended. `End`'s ladder, `EndGroup` and the
   supervisor's reaping of adopted children now count a process as ended only when its stat reads `Z` or `X` with

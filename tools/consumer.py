@@ -55,8 +55,12 @@ sessionCapabilities.systemPrompt with no mode: the agent is given the append
 SystemPrompt of a session/new, an override one is refused before it is sent
 with a *CapabilityError the agent never sees, and Negotiated's AllowsValue says
 the same of both
-(0054-PLAN-adopt-acp-schema-1-31-0-and-client-system-prompts.md, phase 5). So
-VERSION is v1.36.0 or later. Its go.mod must keep the `go` line and gain no
+(0054-PLAN-adopt-acp-schema-1-31-0-and-client-system-prompts.md, phase 5). It
+starts an InProcess agent whose Serve ignores every step, under a Grace of an
+hour, calls Process.Abandon, then Close, and prints errors.Is of Close's error
+for ErrAbandoned (0067-PLAN-abandon-an-in-process-agent-on-demand.md, phase
+1). So
+VERSION is v1.40.0 or later. Its go.mod must keep the `go` line and gain no
 toolchain line.
 The caches are in the tool's cache directory; the module is removed after.
 
@@ -283,6 +287,18 @@ func main() {
 	berr := hp.CloseContext(bound)
 	close(hc.release)
 	fmt.Println("bounded", errors.Is(berr, context.DeadlineExceeded), errors.Is(berr, acp.ErrHandlersRunning), hp.Wait())
+	stuck := make(chan struct{})
+	ap, err := (&agentproc.InProcess{Grace: time.Hour, Serve: func(context.Context, io.Reader, io.Writer) error {
+		<-stuck
+		return nil
+	}}).Start(client{})
+	if err != nil {
+		fmt.Println("InProcess:", err)
+		return
+	}
+	ap.Abandon()
+	fmt.Println("abandon", errors.Is(ap.Close(), agentproc.ErrAbandoned))
+	close(stuck)
 	failing := exec.Command("sh", "-c", "echo starting >&2; echo failed >&2; exit 2")
 	fp, err := (&agentproc.Command{Cmd: failing, StderrTailLines: 1, JoinStderrTail: true}).Start(client{})
 	if err != nil {
@@ -566,7 +582,7 @@ WANT_RUN = ("Close: <nil>\nwait <nil> true\ndropped 0 0\nprotocol version 1\nkin
             'files <nil> <nil> "two\\n"\nmissing true\n'
             "terminal 3 hi false <nil>\nrelease <nil> true <nil>\n"
             "in-process 1 <nil> <nil> true\ntranscript <nil> 2\n"
-            "close-context <nil>\nbounded true true <nil>\n"
+            "close-context <nil>\nbounded true true <nil>\nabandon true\n"
             'stderr "failed\\n" true\n'
             "remote ws <nil> <nil> <nil> end_turn <nil>\nremote http <nil> <nil> <nil> end_turn <nil>\nhandler <nil>\n"
             "overflow true 1 <nil> <nil> <nil>\nqueued bytes 0\nrequest id RequestId: no variant matches\n"

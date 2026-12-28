@@ -129,11 +129,19 @@ type Process struct {
 	// (0027-PLAN-agent-process-helper.md, the deviation during step 2).
 	closeOnce sync.Once
 
-	// hurry is closed, once (hurryOnce), by Kill, KillContext, and the end of
-	// CloseContext's context during the steps: Close's steps then wait no
-	// more, and send no SIGTERM, but kill.
+	// hurry is closed, once (hurryOnce), by Kill, KillContext, Abandon, and
+	// the end of CloseContext's context during the steps: Close's steps then
+	// wait no more, and send no SIGTERM, but kill.
 	hurry     chan struct{}
 	hurryOnce sync.Once
+
+	// abandonNow is closed, once (abandonOnce), by Abandon alone, never by
+	// hurryUp: an InProcess agent's Serve that has not returned once killed
+	// is then abandoned at once, without the abandonment's grace. A child's
+	// Process has no reader of it
+	// (0067-MADR-abandon-an-in-process-agent-on-demand.md).
+	abandonNow  chan struct{}
+	abandonOnce sync.Once
 
 	// connWaitBegan and connWaitEnded mark the span in which Wait waits on
 	// the connection's goroutines, after the watcher has closed it: what
@@ -240,7 +248,7 @@ func (c *Command) Start(client acp.Client) (*Process, error) {
 	}
 	ch := &childAgent{cmd: cmd}
 	p := &Process{agent: ch, grace: grace, done: make(chan struct{}), hurry: make(chan struct{}),
-		stderr: stderr, joinStderr: c.JoinStderrTail}
+		abandonNow: make(chan struct{}), stderr: stderr, joinStderr: c.JoinStderrTail}
 	started, proceed := make(chan error, 1), make(chan bool, 1)
 	p.goroutines.Go(func() { p.run(ch, started, proceed) })
 	if err := <-started; err != nil {
@@ -251,11 +259,11 @@ func (c *Command) Start(client acp.Client) (*Process, error) {
 	// The agent holds its own ends now; with the parent's closed, its output
 	// ends when it and the processes it started have closed theirs.
 	if err := errors.Join(inR.Close(), outW.Close()); err != nil {
-		return nil, p.abandon(proceed, err, inW, outR)
+		return nil, p.giveUp(proceed, err, inW, outR)
 	}
 	t, err := watchTree(cmd)
 	if err != nil {
-		return nil, p.abandon(proceed, err, inW, outR)
+		return nil, p.giveUp(proceed, err, inW, outR)
 	}
 	// Set before proceed, which run receives before it watches.
 	ch.stdin = &sharedClose{File: inW}
@@ -304,10 +312,10 @@ func (p *Process) run(ch *childAgent, started chan<- error, proceed <-chan bool)
 	p.watch(unlock)
 }
 
-// abandon has run kill and reap an agent Start has started but cannot
+// giveUp has run kill and reap an agent Start has started but cannot
 // connect, waits for it, closes the parent's ends of its pipes, and returns
 // why.
-func (p *Process) abandon(proceed chan<- bool, why error, files ...*os.File) error {
+func (p *Process) giveUp(proceed chan<- bool, why error, files ...*os.File) error {
 	proceed <- false
 	p.goroutines.Wait()
 	errs := []error{fmt.Errorf("agentproc: %w", why)}
@@ -657,8 +665,9 @@ func (p *Process) CloseContext(ctx context.Context) error {
 // kills, and Close and Kill, called during or after it, return the same error
 // (0030-MADR-record-initialize-on-arrival.md, the amendment of 2026-10-21,
 // question 7). For an InProcess agent, Kill waits up to the grace for Serve
-// to return before it abandons it. Like Wait, Kill waits without bound for a
-// client handler that ignores its context; KillContext bounds it.
+// to return before it abandons it; only Abandon cuts that wait short. Like
+// Wait, Kill waits without bound for a client handler that ignores its
+// context; KillContext bounds it.
 func (p *Process) Kill() error {
 	p.hurryUp()
 	p.closeOnce.Do(p.stop)
@@ -672,6 +681,29 @@ func (p *Process) KillContext(ctx context.Context) error {
 	p.hurryUp()
 	p.closeOnce.Do(p.stop)
 	return p.waitBounded(ctx)
+}
+
+// Abandon gives up waiting on the agent. Close's and Kill's steps, in
+// progress or to come, wait no more, send no SIGTERM, and kill, as under
+// Kill, and the connection is closed at the agent's exit at once. For an
+// InProcess agent it also ends the abandonment's grace: a Serve that has not
+// returned once killed is abandoned at once, and Wait's error has ErrKilled
+// and ErrAbandoned joined, while a Serve that has already returned keeps its
+// own error. Abandon is the one way to cut that grace short.
+//
+// Abandon starts no stop and returns nothing: Close, Kill, CloseContext or
+// KillContext stop the agent, and Wait returns its error, as before. The
+// hurry outlives the call, so a later end of the connection, which stops the
+// agent as Close does, kills at once. An agent that returns or exits of
+// itself after Abandon, with no stop, reports its own error. For a child
+// agent, Abandon is Kill's hurry alone: no grace is waited, no SIGTERM is
+// sent, and Wait's error has ErrKilled joined, never ErrAbandoned. Abandon
+// after the agent has ended changes nothing. It is not the give-up Start
+// makes of a child it cannot connect
+// (0067-MADR-abandon-an-in-process-agent-on-demand.md).
+func (p *Process) Abandon() {
+	p.abandonOnce.Do(func() { close(p.abandonNow) })
+	p.hurryUp()
 }
 
 // hurryUp makes Close's steps, in progress or to come, wait no more and send

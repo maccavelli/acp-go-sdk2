@@ -1267,10 +1267,18 @@ so that `Wait` never waits for an abandoned one; the watcher and the monitor
 run as for a child. `inProcessAgent`'s `closeInput` closes the client's end of
 the agent's input; `terminate` cancels the context with `ErrTerminated`; `kill`
 cancels it with `ErrKilled`, closes the agent's two pipe ends, and starts the
-abandonment's grace; `wait` returns `Serve`'s error, or `ErrAbandoned` once
-that grace passes; `end` closes the agent's output, so the client reads its
-end as at a child's exit, and its input, so that a write of the client's fails
-rather than waits, and ends `Serve`'s context with `context.Canceled`.
+abandonment's grace; `awaitEnd` records `Serve`'s error, or `ErrAbandoned`
+once that grace passes after the kill, or at once when `Process.Abandon` has
+closed `abandonNow`, the channel the `Process` and its `inProcessAgent` share,
+unless `Serve` has already returned, which a second, non-blocking read of
+`returned` settles, since a `select` picks among ready cases at random; before
+the kill, `abandonNow` ends nothing. `Abandon` also runs `hurryUp`, so `Close`'s
+steps wait no more, as under `Kill`; `hurryUp` never closes `abandonNow`, so
+`Kill` keeps the abandonment's grace (0067-MADR-abandon-an-in-process-agent-on-demand.md).
+`awaitEnd` then closes `ended`, the agent's exit. `reap` closes the agent's
+output, so the client reads its end as at a child's exit, and its input, so
+that a write of the client's fails rather than waits, ends `Serve`'s context
+with `context.Canceled`, and returns the error `awaitEnd` recorded.
 
 `stderr.go`'s `tailWriter`, which `Start` sets as `Cmd.Stderr` when
 `Command.StderrTail` or `StderrTailLines` is set, keeps the end of the agent's
